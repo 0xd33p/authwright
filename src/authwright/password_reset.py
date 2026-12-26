@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from pydantic.alias_generators import to_camel
 
 from authwright._ids import generate_id
+from authwright.account_limits import may_email, remember_device
 from authwright.adapter import Operations, Where
 from authwright.credentials import find_credential_account
 from authwright.email_change_links import revoke_email_change_links
@@ -50,6 +51,9 @@ async def _request_password_reset(ctx: RequestContext) -> dict[str, object]:
 
         # Stored and sent after the response, so that both answers take as long.
         async def send_link() -> None:
+            # Dropped without a word, as the answer must not depend on the account.
+            if not await may_email(ctx, "reset-password", user.email):
+                return
             token = await _create_token(ctx, options, user.id)
             url = (
                 f"{ctx.auth.url}/reset-password/{token}"
@@ -130,6 +134,8 @@ async def _reset_password(ctx: RequestContext) -> dict[str, bool]:
         if options.revoke_sessions_on_password_reset:
             await transaction.delete_many("session", [Where("user_id", user_id)])
 
+    # The link came by email, so this browser is the owner's even while others are refused.
+    remember_device(ctx, user_id, password_hash)
     if options.on_password_reset is not None:
         await options.on_password_reset(User.model_validate(record))
     return {"status": True}

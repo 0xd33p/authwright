@@ -2,6 +2,13 @@
 
 Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
 
+## Unreleased
+
+### Changed
+
+- **Wrong passwords are limited per account too**, 10 in 15 minutes, and emails per recipient, 5 of one kind an hour. A browser that has used the password is counted apart, so its owner is not locked out. See [Rate limiting](https://github.com/0xd33p/authwright/blob/main/docs/rate-limiting.md#limits-per-account-and-per-recipient)
+- Sign-in, sign-up and password changes set one more cookie, `known_device`
+
 ## 0.1.0a2 (2026-12-26)
 
 **Sign-in with Google has not been tried against real Google.** It is tested against a stand-in that signs tokens the same way. Try it with your own OAuth client before you rely on it. **Do not use this alpha in production yet.**

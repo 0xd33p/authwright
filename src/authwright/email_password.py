@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from authwright.account_limits import count_attempt, may_email, remember_device
 from authwright.adapter import UniqueViolationError, Where
 from authwright.credentials import find_credential_account
 from authwright.email_verification import send_after_response
@@ -106,6 +107,7 @@ async def _sign_up(ctx: RequestContext) -> dict[str, object]:
     if session is None:
         return {"token": None, "user": user}
     set_session_cookies(ctx, session, remember=body.remember_me)
+    remember_device(ctx, user.id, password_hash)
     return {"token": session.token, "user": user}
 
 
@@ -123,7 +125,8 @@ def _sign_up_of_existing_user(
     if notify is not None and existing is not None:
 
         async def tell_the_owner() -> None:
-            await notify(existing)
+            if await may_email(ctx, "existing-account", existing.email):
+                await notify(existing)
 
         ctx.after_response(tell_the_owner)
     return {"token": None, "user": attempted}
@@ -175,12 +178,19 @@ async def _check_credentials(
     if user is not None:
         account = await find_credential_account(ctx.auth.adapter, str(user["id"]))
         stored_hash = account.password if account is not None else None
+    user_id = None if user is None else str(user["id"])
+    # An unknown address is counted too, so that the answer is the same.
+    attempt = await count_attempt(
+        ctx, bucket=f"sign-in:{email}", user_id=user_id, password_hash=stored_hash
+    )
     if user is None or not stored_hash:
         # Take as long as a real check, so timing does not reveal it either.
         await options.hasher.hash(password)
         return None
     if not await options.hasher.verify(password, stored_hash):
         return None
+    await attempt.succeeded()
+    remember_device(ctx, str(user["id"]), stored_hash)
     return User.model_validate(user)
 
 

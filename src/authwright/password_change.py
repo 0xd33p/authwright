@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from authwright.account_limits import count_attempt, remember_device
 from authwright.adapter import Where
 from authwright.credentials import find_credential_account
 from authwright.email_change_links import revoke_email_change_links
@@ -45,8 +46,12 @@ async def _change_password(ctx: RequestContext) -> dict[str, object]:
     account = await find_credential_account(ctx.auth.adapter, user_id)
     if account is None or not account.password:
         raise APIError(400, "CREDENTIAL_ACCOUNT_NOT_FOUND", "Credential account not found")
+    attempt = await count_attempt(
+        ctx, bucket=f"session:{user_id}", user_id=user_id, password_hash=account.password
+    )
     if not await options.hasher.verify(body.current_password, account.password):
         raise _invalid_password()
+    await attempt.succeeded()
     # Hash before the transaction, so that it stays short.
     password_hash = await options.hasher.hash(body.new_password)
 
@@ -65,6 +70,7 @@ async def _change_password(ctx: RequestContext) -> dict[str, object]:
         if body.revoke_other_sessions:
             await transaction.delete_many("session", [Where("user_id", user_id)])
             session = await create_session(ctx, transaction, user_id, remember=remember)
+    remember_device(ctx, user_id, password_hash)
     if session is None:
         return {"token": None, "user": current.user}
     set_session_cookies(ctx, session, remember=remember)
@@ -80,13 +86,16 @@ async def _verify_password(ctx: RequestContext) -> dict[str, bool]:
     options = _options(ctx)
     current = await require_session(ctx)
     check_password_not_too_long(options, body.password)
-    account = await find_credential_account(ctx.auth.adapter, current.user.id)
-    if (
-        account is None
-        or not account.password
-        or not await options.hasher.verify(body.password, account.password)
-    ):
+    user_id = current.user.id
+    account = await find_credential_account(ctx.auth.adapter, user_id)
+    if account is None or not account.password:
         raise _invalid_password()
+    attempt = await count_attempt(
+        ctx, bucket=f"session:{user_id}", user_id=user_id, password_hash=account.password
+    )
+    if not await options.hasher.verify(body.password, account.password):
+        raise _invalid_password()
+    await attempt.succeeded()
     return {"status": True}
 
 

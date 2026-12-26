@@ -53,6 +53,9 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Changing keys | `/api-key/update` needs only a session | Turning a key on or changing its expiry needs a fresh session | It gives access, like creating a key |
 | Expired API keys | Deleted when used or listed | Kept until the user deletes them | The user can see why a client stopped working |
 | API key options | Also metadata, permissions, refills, usage counts, several configurations, organizations, secondary storage, a server `verify` route | Not available. `verify_api_key` is a method on `Auth` | Not implemented yet |
+| Limit per account | None | 10 wrong passwords in 15 minutes, apart for browsers that have used the password | Guessing from many addresses |
+| Limit per recipient | None | 5 emails of one kind an hour to an address | Flooding a mailbox |
+| `known_device` cookie | None | Set after a right password | So that the limit per account does not lock the owner out |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).
