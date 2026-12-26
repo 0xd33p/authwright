@@ -7,7 +7,7 @@ authwright is a standalone auth package for FastAPI: add it to your app instead 
 - **Familiar:** modeled on [better-auth](https://github.com/better-auth/better-auth), so the official better-auth JavaScript client works with it.
 
 > [!WARNING]
-> Unofficial and in alpha. Google sign-in has not been tried against real Google yet. GitHub sign-in and plugins are not there yet. Do not use it in production yet, and expect the API to change between releases.
+> Unofficial and in alpha. Sign-in with Google and GitHub has not been tried against the real services yet. Plugins are not there yet. Do not use it in production yet, and expect the API to change between releases.
 
 authwright is not affiliated with or endorsed by the better-auth team.
 
@@ -31,7 +31,7 @@ Then:
 2. Mount the routes and protect your own, as below. The [example application](https://github.com/0xd33p/authwright/blob/main/examples/fastapi-app/README.md) is a complete version
 3. Behind a proxy, read [Rate limiting](https://github.com/0xd33p/authwright/blob/main/docs/rate-limiting.md#behind-a-proxy). If your frontend has another origin, read [Cross-site requests](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md)
 
-More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md), [Sign-in with Google](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md), [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md), [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md) and [Linked accounts](https://github.com/0xd33p/authwright/blob/main/docs/accounts.md) (not yet released).
+More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md), [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md) (GitHub is not yet released), [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md), [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md) and [Linked accounts](https://github.com/0xd33p/authwright/blob/main/docs/accounts.md) (not yet released).
 
 ```python
 import os
@@ -43,19 +43,18 @@ from authwright import Auth, AuthSession, EmailPassword, User
 from authwright.fastapi import FastAPIAuth
 
 app = FastAPI()
-auth = FastAPIAuth(
-    Auth(
-        secret=os.environ["AUTHWRIGHT_SECRET"],
-        base_url="http://localhost:8000",
-        adapter=adapter,
-        email_password=EmailPassword(),
-    )
+auth = Auth(
+    secret=os.environ["AUTHWRIGHT_SECRET"],
+    base_url="http://localhost:8000",
+    adapter=adapter,
+    email_password=EmailPassword(),
 )
-app.include_router(auth.router)
+fastapi_auth = FastAPIAuth(auth)
+app.include_router(fastapi_auth.router)
 
 
 @app.get("/me")
-async def me(current: Annotated[AuthSession, Depends(auth.require_session)]) -> User:
+async def me(current: Annotated[AuthSession, Depends(fastapi_auth.require_session)]) -> User:
     return current.user
 ```
 

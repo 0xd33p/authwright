@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -318,6 +318,23 @@ test("a user signs up and signs in with Google", async () => {
   assert.equal(userIds[0], userIds[1]);
 });
 
+test("a user signs in with GitHub", async () => {
+  const google = new Map(cookies);
+  cookies.clear();
+  const { data, error } = await client.signIn.social({ provider: "github", callbackURL: "/home" });
+  assert.equal(error, null);
+  assert.ok(data.url.startsWith("https://github.com/login/oauth/authorize?"));
+
+  const back = await approveAtGoogle(data.url, { sub: "42", email: "linus@example.com" });
+  assert.equal(back.headers.get("location"), "/home");
+  const session = (await client.getSession()).data;
+  assert.equal(session.user.email, "linus@example.com");
+  assert.equal(session.user.name, "linus");
+
+  cookies.clear();
+  for (const [name, value] of google) cookies.set(name, value);
+});
+
 test("a user creates, uses and deletes an API key", async () => {
   // The Google user from the test above is still signed in.
   const { data: created, error } = await client.apiKey.create({ name: "CI" });
@@ -394,3 +411,65 @@ test("a user lists, unlinks and links sign-in methods", async () => {
   assert.equal(last.error.code, "FAILED_TO_UNLINK_LAST_ACCOUNT");
 });
 
+// Every JavaScript example of the README and the guides, run as written against the example.
+async function examplesInTheDocs() {
+  const names = await readdir(join(root, "docs"), { recursive: true });
+  const pages = ["README.md", ...names.filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`)];
+  const found = [];
+  for (const page of pages) {
+    const text = await readFile(join(root, page), "utf8");
+    for (const match of text.matchAll(/^```(?:js|ts|javascript|typescript)\n(.*?)^```$/gms)) {
+      const line = text.slice(0, match.index).split("\n").length + 1;
+      found.push({ name: `${page}:${line}`, code: match[1] });
+    }
+  }
+  return found;
+}
+
+test("the JavaScript examples of the guides work", async (t) => {
+  const examples = await examplesInTheDocs();
+  assert.ok(examples.length >= 7, "The examples were not found");
+  const AsyncFunction = (async () => {}).constructor;
+
+  for (const [index, example] of examples.entries()) {
+    await t.test(example.name, async () => {
+      // A new user from a new address, so that no example depends on another or meets a limit.
+      cookies.clear();
+      const headers = { "x-forwarded-for": `192.0.2.${index + 1}` };
+      const failures = [];
+      const recording = async (url, options = {}) => {
+        const sent = new Headers(options.headers);
+        sent.set("x-forwarded-for", headers["x-forwarded-for"]);
+        const response = await browserFetch(url, { ...options, headers: sent });
+        if (response.status >= 400) failures.push((await response.clone().json()).code);
+        return response;
+      };
+      const reader = createAuthClient({
+        baseURL,
+        fetchOptions: { customFetchImpl: recording },
+        plugins: [apiKeyClient(), adminClient()],
+      });
+      const email = `reader${index}@example.com`;
+      const password = "password123";
+      assert.equal((await reader.signUp.email({ name: "Reader", email, password })).error, null);
+
+      const names = {
+        createAuthClient: () => reader,
+        client: reader,
+        authClient: reader,
+        email,
+        password,
+        currentPassword: password,
+        newPassword: "a-new-password",
+        newEmail: `new${index}@example.com`,
+        token: "not-a-real-token",
+      };
+      // The imports and the client are provided here.
+      const code = example.code.replace(/^import .*$/gm, "").replace(/^const client = /m, "client = ");
+      await new AsyncFunction(...Object.keys(names), code)(...Object.values(names));
+
+      // The token of a reset comes from an email, so this one is refused.
+      assert.deepEqual(failures, code.includes("resetPassword") ? ["INVALID_TOKEN"] : []);
+    });
+  }
+});

@@ -46,7 +46,9 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Linking another email address | Optional | Refused | Not implemented |
 | `unlink-account` | Keeps any one account | Keeps one that can sign in today | A provider that was removed is no way in |
 | `link-social` with an ID token, `get-access-token`, `refresh-token`, `account-info` | Available | Not implemented | |
-| Social providers | Many, and generic OAuth | Google | The others are not implemented yet |
+| Social providers | Many, and generic OAuth | Google and GitHub | The others are not implemented yet |
+| GitHub address | The public address of the profile, else the primary one | The primary one of the email list | Only the list says whether an address is verified |
+| GitHub email list cannot be read | Goes on with the profile | Refuses the sign-in | Nothing would say the address is verified |
 | `/sign-in/social` with `idToken` | Signs in | 404 `ID_TOKEN_NOT_SUPPORTED` | Not implemented yet |
 | Account linking options | Trusted providers, different emails, turning linking off | Linked when both sides verified the same address | The options are not implemented yet |
 | Where a social sign-in fails without `errorCallbackURL` | An error page under the API | `/` with `?error=` | authwright has no pages of its own |
