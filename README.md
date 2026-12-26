@@ -21,7 +21,7 @@ authwright is an unofficial project. It is not affiliated with or endorsed by th
 4. **Social sign-in:** Google and GitHub
 5. **Plugins and release:** plugin system, documentation and PyPI
 
-The port follows better-auth 1.7.32. Deliberate differences are listed in [docs/differences.md](docs/differences.md).
+The port follows better-auth 1.7.32. The planned API is described in the [v0.1 design](docs/design.md). Deliberate differences are listed in [docs/differences.md](docs/differences.md).
 
 ## Contributing
 
