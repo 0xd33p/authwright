@@ -17,6 +17,7 @@ from authwright import (
     Auth,
     AuthSession,
     ChangeEmail,
+    DeleteUser,
     EmailPassword,
     EmailVerification,
     PasswordResetEmail,
@@ -81,6 +82,7 @@ auth = FastAPIAuth(
             verification=VerificationTable,
         ),
         change_email=ChangeEmail(),
+        delete_user=DeleteUser(),
         email_password=EmailPassword(
             send_reset_password=send_reset_password, revoke_sessions_on_password_reset=True
         ),

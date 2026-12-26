@@ -34,6 +34,7 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Reset links after the address changes | Keep working | Deleted | The old mailbox must not be able to take the account back |
 | Change-email link without a known `requestType` | Changes the address, then asks to verify it | `INVALID_TOKEN` | Only tokens that this library issues are accepted |
 | Sending the confirmation and verification emails | Before the response | After the response | The same answer takes the same time for a taken address |
+| Deletion token opened by another user | Used up | Stays usable by its owner | A request that fails should change nothing |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).
