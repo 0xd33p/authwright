@@ -1,7 +1,9 @@
 """Options accepted by `Auth`."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Literal
 
 from authwright.passwords import PasswordHasher, ScryptHasher
 
@@ -40,3 +42,38 @@ class EmailPassword:
             raise ValueError(
                 "Password lengths must be at least 1, and the minimum must not be higher"
             )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RateLimitRule:
+    """Allows `max` requests from one client. The count starts over after `window` without one."""
+
+    window: timedelta
+    max: int
+
+    def __post_init__(self) -> None:
+        if self.window < timedelta(milliseconds=1) or self.max < 1:
+            raise ValueError("A rate limit needs a positive window and a max of at least 1")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RateLimitOptions:
+    """Limits how often one client can call each authentication route. On by default."""
+
+    enabled: bool = True
+    window: timedelta = timedelta(seconds=10)
+    max: int = 100
+    """The limit for routes without a stricter one. See `docs/rate-limiting.md`."""
+    storage: Literal["memory", "database"] = "memory"
+    """`memory` counts in each process. `database` needs a `rate_limit` model."""
+    rules: Mapping[str, RateLimitRule | Literal[False]] = field(
+        default_factory=dict[str, RateLimitRule | Literal[False]]
+    )
+    """Limits by path after the base path, such as `/sign-in/email`. `False` means no limit."""
+
+    def __post_init__(self) -> None:
+        RateLimitRule(window=self.window, max=self.max)
+        if self.storage not in ("memory", "database"):
+            raise ValueError("storage must be 'memory' or 'database'")
+        if invalid := [path for path in self.rules if not path.startswith("/")]:
+            raise ValueError(f"A rate limit path must start with a slash: {invalid[0]}")

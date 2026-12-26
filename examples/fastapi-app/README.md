@@ -3,7 +3,9 @@
 A FastAPI application with email and password sign-in, stored in SQLite.
 
 > [!WARNING]
-> authwright has no rate limiting yet. Run this on your own machine only.
+> authwright is not ready for production. Run this on your own machine only.
+>
+> Sign-up and sign-in allow 3 requests per 10 seconds. After that they answer 429. See [Rate limiting](../../docs/rate-limiting.md).
 
 Run these commands from the root of the repository.
 

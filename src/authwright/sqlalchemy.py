@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Column,
     ColumnElement,
     DateTime,
@@ -83,6 +84,18 @@ class VerificationMixin(_CoreMixin):
     identifier: Mapped[str] = mapped_column(String, index=True)
     value: Mapped[str] = mapped_column(Text)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RateLimitMixin:
+    """Needed only when rate limits are stored in the database."""
+
+    __tablename__ = "rate_limit"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    key: Mapped[str] = mapped_column(String, unique=True)
+    count: Mapped[int]
+    # Milliseconds since 1970, which do not fit in 32 bits.
+    last_request: Mapped[int] = mapped_column(BigInteger, index=True)
 
 
 class _Model:
@@ -339,6 +352,7 @@ class SQLAlchemyAdapter(_SQLAlchemyOperations):
         session: type[SessionMixin],
         account: type[AccountMixin],
         verification: type[VerificationMixin],
+        rate_limit: type[RateLimitMixin] | None = None,
         extra_models: Mapping[str, type[Any]] | None = None,
     ) -> None:
         models: dict[str, type[Any]] = {
@@ -348,6 +362,8 @@ class SQLAlchemyAdapter(_SQLAlchemyOperations):
             "verification": verification,
             **(extra_models or {}),
         }
+        if rate_limit is not None:
+            models["rate_limit"] = rate_limit
         super().__init__(models, None)
         self._session_factory = session_factory
 
