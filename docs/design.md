@@ -60,7 +60,7 @@ auth = Auth(
 )
 ```
 
-Email and password sign-in is off unless `email_password` is set. Invalid configuration raises an error when `Auth` is created, not on the first request.
+Email and password sign-in is off unless `email_password` is set. Invalid configuration raises an error when `Auth` is created, not on the first request. `EmailPassword(hasher=...)` replaces the default scrypt hasher, see [Passwords](passwords.md).
 
 ### FastAPI
 
@@ -174,7 +174,7 @@ The adapter opens its own database sessions. Creating a user therefore does not 
 - A session lasts 7 days. `GET /get-session` extends it when at least 1 day has passed since the last extension.
 - `require_session` and `optional_session` only read. They never extend a session or set a cookie, because FastAPI drops cookies set in a dependency when the route returns its own `Response`.
 - As a result, an application that never calls `/get-session` signs users out after 7 days. The JavaScript client calls it when its session state is used.
-- Hashing runs in a worker thread so that it does not block the event loop.
+- Hashing runs in worker threads so that it does not block the event loop. At most 4 hashes run at once in each process, because each needs 32 MB.
 
 ## Security
 
