@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 _SIGN_IN_PREFIXES = ("/sign-in", "/sign-up", "/change-password", "/change-email")
 _SIGN_IN_RULE = RateLimitRule(window=timedelta(seconds=10), max=3)
+# These check a password too. better-auth gives them the general limit.
+_PASSWORD_PATHS = frozenset({"/verify-password", "/delete-user"})
 _EMAIL_PATHS = frozenset({"/request-password-reset", "/send-verification-email"})
 _EMAIL_RULE = RateLimitRule(window=timedelta(seconds=60), max=3)
 
@@ -202,7 +204,7 @@ class RateLimiter:
         for pattern, rule in self._rules:
             if pattern.fullmatch(path):
                 return rule if isinstance(rule, RateLimitRule) else None
-        if path.startswith(_SIGN_IN_PREFIXES):
+        if path.startswith(_SIGN_IN_PREFIXES) or path in _PASSWORD_PATHS:
             return _SIGN_IN_RULE
         if path in _EMAIL_PATHS:
             return _EMAIL_RULE

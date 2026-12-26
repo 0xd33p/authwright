@@ -144,9 +144,11 @@ async def test_other_routes_allow_a_hundred_requests(clock: Clock) -> None:
         ("/change-email", 3, 10),
         ("/request-password-reset", 3, 60),
         ("/send-verification-email", 3, 60),
+        ("/verify-password", 3, 10),
+        ("/delete-user", 3, 10),
     ],
 )
-async def test_limits_for_routes_still_to_come(
+async def test_stricter_default_limits(
     path: str, max_requests: int, seconds: int, clock: Clock
 ) -> None:
     limiter = rate_limit.RateLimiter(RateLimitOptions(), MemoryAdapter())
@@ -154,6 +156,24 @@ async def test_limits_for_routes_still_to_come(
     results = [await limiter.check(path, IP) for _ in range(max_requests + 1)]
 
     assert results == [None] * max_requests + [seconds]
+
+
+async def test_the_deletion_link_has_the_general_limit(clock: Clock) -> None:
+    limiter = rate_limit.RateLimiter(RateLimitOptions(), MemoryAdapter())
+
+    results = [await limiter.check("/delete-user/callback", IP) for _ in range(4)]
+
+    assert results == [None] * 4
+
+
+@pytest.mark.parametrize("path", ["/verify-password", "/delete-user"])
+async def test_password_checking_limits_can_be_changed(path: str, clock: Clock) -> None:
+    rules = {path: RateLimitRule(window=timedelta(seconds=10), max=5)}
+    limiter = rate_limit.RateLimiter(RateLimitOptions(rules=rules), MemoryAdapter())
+
+    results = [await limiter.check(path, IP) for _ in range(6)]
+
+    assert results == [None] * 5 + [10]
 
 
 async def test_cross_site_requests_are_counted(clock: Clock) -> None:
