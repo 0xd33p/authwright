@@ -3,7 +3,7 @@
 `authwright.sqlalchemy` stores authentication data through SQLAlchemy 2 async sessions. It is tested with SQLite and PostgreSQL.
 
 > [!NOTE]
-> authwright has no sign-in features yet. This page covers the database layer only.
+> This page covers the database layer. The [example application](../examples/fastapi-app/app.py) shows it together with sign-in.
 
 Your project needs `authwright[sqlalchemy]` and an async driver, such as `asyncpg` for PostgreSQL or `aiosqlite` for SQLite.
 

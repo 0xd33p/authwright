@@ -31,6 +31,8 @@ docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
 AUTHWRIGHT_TEST_POSTGRESQL_URL=postgresql+asyncpg://postgres:postgres@localhost/postgres uv run pytest
 ```
 
+CI also drives the [example application](examples/fastapi-app) with the official better-auth [JavaScript client](examples/js-client). It needs Node.js 22 or later.
+
 ## Porting a feature
 
 The reference is better-auth 1.7.32 at commit [`7c1e9f9`](https://github.com/better-auth/better-auth/tree/7c1e9f9e669d0637004d2711d5866a10ab3d9916).

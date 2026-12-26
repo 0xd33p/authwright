@@ -14,6 +14,10 @@ htmlcov/
 !.env.example
 *.db
 *.sqlite3
+cookies.txt
+
+# JavaScript client test
+node_modules/
 
 .DS_Store
 .idea/

@@ -54,10 +54,25 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest
 
+  js-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: uv sync --locked
+      - run: npm ci --prefix examples/js-client
+      - run: npm test --prefix examples/js-client
+
   # A single stable check to require in branch protection.
   ci-ok:
     if: always()
-    needs: [lint, test]
+    needs: [lint, test, js-client]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')

@@ -1,0 +1,11 @@
+{
+  "name": "authwright-js-client-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-timeout=60000 client.test.mjs"
+  },
+  "devDependencies": {
+    "better-auth": "1.7.32"
+  }
+}

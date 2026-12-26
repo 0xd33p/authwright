@@ -1,0 +1,156 @@
+// Runs the official better-auth client against the example application.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+import { createAuthClient } from "better-auth/client";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const user = { name: "Ada", email: "ada@example.com", password: "password123" };
+const cookies = new Map();
+
+let server;
+let directory;
+let baseURL;
+let client;
+let log = "";
+
+// Node's fetch does not store cookies, so this does what a browser would.
+async function browserFetch(url, options = {}) {
+  const headers = new Headers(options.headers);
+  if (cookies.size) {
+    headers.set("cookie", [...cookies].map(([name, value]) => `${name}=${value}`).join("; "));
+  }
+  const response = await fetch(url, { ...options, headers });
+  for (const cookie of response.headers.getSetCookie()) {
+    const [pair, ...attributes] = cookie.split(";");
+    const name = pair.slice(0, pair.indexOf("="));
+    const value = pair.slice(pair.indexOf("=") + 1);
+    const expired = attributes.some((item) => item.trim().toLowerCase() === "max-age=0");
+    if (expired) cookies.delete(name);
+    else cookies.set(name, value);
+  }
+  return response;
+}
+
+const protectedStatus = async () => (await browserFetch(`${baseURL}/me`)).status;
+
+async function freePort() {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  probe.close();
+  await once(probe, "close");
+  return port;
+}
+
+before(async () => {
+  directory = await mkdtemp(join(tmpdir(), "authwright-"));
+  const port = await freePort();
+  baseURL = `http://127.0.0.1:${port}`;
+  server = spawn(
+    "uv",
+    ["run", "--locked", "uvicorn", "app:app", "--app-dir", "examples/fastapi-app", "--port", `${port}`],
+    {
+      cwd: root,
+      detached: true, // Its own process group, so `after` can stop uv and uvicorn together.
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        AUTHWRIGHT_SECRET: randomBytes(32).toString("base64"),
+        BASE_URL: baseURL,
+        DATABASE_URL: `sqlite+aiosqlite:///${join(directory, "example.db")}`,
+      },
+    },
+  );
+  server.stdout.on("data", (chunk) => (log += chunk));
+  server.stderr.on("data", (chunk) => (log += chunk));
+  client = createAuthClient({ baseURL, fetchOptions: { customFetchImpl: browserFetch } });
+
+  for (let attempt = 0; attempt < 300 && server.exitCode === null; attempt++) {
+    try {
+      if ((await fetch(`${baseURL}/api/auth/get-session`)).ok) return;
+    } catch {
+      // Not listening yet.
+    }
+    await sleep(100);
+  }
+  throw new Error(`The example application did not start.\n${log}`);
+});
+
+after(async () => {
+  if (server && server.exitCode === null) {
+    process.kill(-server.pid, "SIGTERM");
+    await once(server, "exit");
+  }
+  if (directory) await rm(directory, { recursive: true, force: true });
+});
+
+test("sign-up signs the user in", async () => {
+  assert.equal(await protectedStatus(), 401);
+
+  const { data, error } = await client.signUp.email(user);
+
+  assert.equal(error, null);
+  assert.equal(data.user.email, user.email);
+  assert.equal(await protectedStatus(), 200);
+  assert.ok((await client.getSession()).data.user.createdAt instanceof Date);
+});
+
+test("the same email cannot sign up twice", async () => {
+  const { error } = await client.signUp.email(user);
+
+  assert.equal(error.status, 422);
+  assert.match(error.code, /^USER_ALREADY_EXISTS/);
+});
+
+test("sign-out ends the session", async () => {
+  const { data, error } = await client.signOut();
+
+  assert.equal(error, null);
+  assert.equal(data.success, true);
+  assert.equal(await protectedStatus(), 401);
+  assert.equal((await client.getSession()).data, null);
+});
+
+test("a wrong password is refused", async () => {
+  const { error } = await client.signIn.email({ email: user.email, password: "wrong-password" });
+
+  assert.equal(error.status, 401);
+  assert.equal(error.code, "INVALID_EMAIL_OR_PASSWORD");
+  assert.equal(await protectedStatus(), 401);
+});
+
+test("sign-in restores access", async () => {
+  const { data, error } = await client.signIn.email({ email: user.email, password: user.password });
+
+  assert.equal(error, null);
+  assert.equal(data.user.email, user.email);
+  assert.equal(await protectedStatus(), 200);
+  assert.equal((await client.getSession()).data.user.email, user.email);
+});
+
+test("sessions can be listed and revoked", async () => {
+  cookies.clear(); // Another device signs in.
+  await client.signIn.email({ email: user.email, password: user.password });
+  assert.equal((await client.listSessions()).data.length, 2);
+
+  assert.equal((await client.revokeOtherSessions()).error, null);
+  const { data } = await client.listSessions();
+  assert.equal(data.length, 1);
+
+  assert.equal((await client.revokeSession({ token: data[0].token })).error, null);
+  assert.equal(await protectedStatus(), 401);
+
+  await client.signIn.email({ email: user.email, password: user.password });
+  assert.equal((await client.revokeSessions()).error, null);
+  assert.equal(await protectedStatus(), 401);
+});

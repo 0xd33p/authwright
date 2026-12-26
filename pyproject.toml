@@ -39,6 +39,7 @@ dev = [
     "pytest",
     "pytest-asyncio",
     "ruff",
+    "uvicorn",
 ]
 
 [tool.ruff]
@@ -51,7 +52,7 @@ select = ["ASYNC", "B", "E", "F", "I", "RUF", "S", "UP"]
 "tests/**" = ["S101", "S105", "S106"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "examples/fastapi-app"]
 typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]

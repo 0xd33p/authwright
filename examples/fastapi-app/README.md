@@ -1,0 +1,70 @@
+# Example application
+
+A FastAPI application with email and password sign-in, stored in SQLite.
+
+> [!WARNING]
+> authwright has no CSRF protection or rate limiting yet. Run this on your own machine only.
+
+Run these commands from the root of the repository.
+
+Install the dependencies:
+
+```bash
+uv sync
+```
+
+Create a secret for this terminal:
+
+```bash
+export AUTHWRIGHT_SECRET="$(openssl rand -base64 32)"
+```
+
+Start the application:
+
+```bash
+uv run uvicorn app:app --app-dir examples/fastapi-app
+```
+
+## Try it
+
+Open a second terminal. These commands keep the session cookie in `cookies.txt`.
+
+Sign up, which also signs you in:
+
+```bash
+curl -c cookies.txt -H 'Content-Type: application/json' -d '{"name":"Ada","email":"ada@example.com","password":"password123"}' http://localhost:8000/api/auth/sign-up/email
+```
+
+Call the protected route:
+
+```bash
+curl -b cookies.txt http://localhost:8000/me
+```
+
+Sign out:
+
+```bash
+curl -b cookies.txt -c cookies.txt -H 'Content-Type: application/json' -d '{}' http://localhost:8000/api/auth/sign-out
+```
+
+The protected route now answers 401:
+
+```bash
+curl -i -b cookies.txt http://localhost:8000/me
+```
+
+Sign in again:
+
+```bash
+curl -c cookies.txt -H 'Content-Type: application/json' -d '{"email":"ada@example.com","password":"password123"}' http://localhost:8000/api/auth/sign-in/email
+```
+
+Interactive API documentation is at <http://localhost:8000/docs>.
+
+## Settings
+
+| Variable | Default |
+| -- | -- |
+| `AUTHWRIGHT_SECRET` | None, required |
+| `BASE_URL` | `http://localhost:8000` |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./authwright-example.db` |
