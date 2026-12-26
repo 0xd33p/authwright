@@ -44,6 +44,7 @@ class Auth:
     `trusted_origins` lists other sites, such as a frontend, that may send requests and be
     redirected to. It accepts `*` and `?` wildcards. The origin of `base_url` is always trusted.
     Requests to the authentication routes are rate limited unless `rate_limit` turns it off.
+    A body over `max_body_size` bytes is refused.
     """
 
     def __init__(
@@ -61,6 +62,7 @@ class Auth:
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
         rate_limit: RateLimitOptions | None = None,
+        max_body_size: int = 64 * 1024,
     ) -> None:
         if len(secret) < _MIN_SECRET_LENGTH:
             raise ValueError(f"secret must have at least {_MIN_SECRET_LENGTH} characters")
@@ -72,7 +74,11 @@ class Auth:
         if not base_path.startswith("/") or base_path.endswith("/"):
             raise ValueError("base_path must start with a slash and not end with one")
 
+        if max_body_size < 1:
+            raise ValueError("max_body_size must be at least 1")
+
         self.base_path = base_path
+        self.max_body_size = max_body_size
         self._rate_limiter = RateLimiter(rate_limit or RateLimitOptions(), adapter)
         self.context = AuthContext(
             adapter=adapter,
@@ -116,6 +122,8 @@ class Auth:
                     ("x-retry-after", str(retry_after)),
                 ]
                 return AuthResponse(429, headers, _TOO_MANY_REQUESTS)
+            if len(request.body) > self.max_body_size:
+                raise APIError(413, "PAYLOAD_TOO_LARGE", "The request body is too large")
             # Where the request comes from is checked before anything in it is read.
             if endpoint.signs_in:
                 origins.check_sign_in_request(request)

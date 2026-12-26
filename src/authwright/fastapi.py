@@ -65,9 +65,8 @@ class FastAPIAuth:
 
         async def route(request: Request) -> Response:
             path = template.format(**request.path_params)
-            result = await self._auth.handle(
-                _convert_request(request, path=path, body=await request.body())
-            )
+            body = await _read_body(request, self._auth.max_body_size)
+            result = await self._auth.handle(_convert_request(request, path=path, body=body))
             background = BackgroundTask(result.run_background) if result.background else None
             response = Response(result.body, result.status, background=background)
             for name, value in result.headers:
@@ -75,6 +74,16 @@ class FastAPIAuth:
             return response
 
         return route
+
+
+async def _read_body(request: Request, limit: int) -> bytes:
+    """Read the body, but stop once it is over `limit`, which `Auth.handle` then refuses."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > limit:
+            break
+    return bytes(body)
 
 
 def _convert_request(

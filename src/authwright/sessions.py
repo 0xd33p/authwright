@@ -9,7 +9,7 @@ from authwright._ids import generate_id
 from authwright.adapter import Operations, SortBy, Where
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
-from authwright.models import AuthSession, Session, User
+from authwright.models import MAX_USER_AGENT_LENGTH, AuthSession, Session, User
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ async def create_session(
         token=generate_id(),
         expires_at=datetime.now(UTC) + expires_in,
         ip_address=ctx.request.client_ip or "",
-        user_agent=ctx.request.headers.get("user-agent", ""),
+        user_agent=ctx.request.headers.get("user-agent", "")[:MAX_USER_AGENT_LENGTH],
     )
     await operations.create("session", session.to_record())
     return session

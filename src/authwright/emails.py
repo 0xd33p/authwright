@@ -14,8 +14,12 @@ EMAIL_PATTERN = re.compile(
 )
 
 
+# The longest address that email can be delivered to (RFC 5321).
+_MAX_EMAIL_LENGTH = 254
+
+
 def _check_email(value: str) -> str:
-    if not EMAIL_PATTERN.fullmatch(value):
+    if len(value) > _MAX_EMAIL_LENGTH or not EMAIL_PATTERN.fullmatch(value):
         raise PydanticCustomError("email", "Invalid email address")
     return value
 

@@ -36,6 +36,8 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Sending the confirmation and verification emails | Before the response | After the response | The same answer takes the same time for a taken address |
 | Deletion token opened by another user | Used up | Stays usable by its owner | A request that fails should change nothing |
 | Rate limit of `/verify-password` and `/delete-user` | 100 in 10 seconds | 3 in 10 seconds | They check a password, so a stolen session must not allow fast guessing |
+| Size of a request body | No limit of its own | 64 KiB, set with `max_body_size` | One request must not use up memory |
+| Length of `name`, `image`, `email` and the stored user agent | No limit | 256, 2048 and 254 characters. The user agent is cut at 512 | One request must not fill the database. `image` is for an address, not a `data:` URL |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

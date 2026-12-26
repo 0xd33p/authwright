@@ -15,6 +15,11 @@ from pydantic.alias_generators import to_camel
 
 from authwright._ids import generate_id
 
+# Limits on what a request may store. Without them, one request could fill the database.
+MAX_NAME_LENGTH = 256
+MAX_IMAGE_LENGTH = 2048
+MAX_USER_AGENT_LENGTH = 512
+
 
 def _now() -> datetime:
     return datetime.now(UTC)
