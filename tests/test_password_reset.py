@@ -433,3 +433,19 @@ async def test_a_link_without_one_token_is_not_a_route(path: str) -> None:
     response = await app.request("GET", path, query={"callbackURL": "/new"})
 
     assert response.status == 404
+
+
+async def test_a_reset_takes_over_an_account_that_someone_else_registered() -> None:
+    """The advice in docs/email-verification.md relies on this."""
+    app = App(revoke_sessions_on_password_reset=True)
+    theirs = {"name": "Someone", "email": EMAIL, "password": OLD}
+    assert (await app.request("POST", "/sign-up/email", theirs)).status == 200
+    assert await app.adapter.count("session") == 1
+
+    await app.request("POST", "/request-password-reset", {"email": EMAIL})
+    body = {"token": app.outbox.sent[-1].token, "newPassword": NEW}
+    assert (await app.request("POST", "/reset-password", body)).status == 200
+
+    assert await app.adapter.count("session") == 0
+    old = {"email": EMAIL, "password": OLD}
+    assert (await app.request("POST", "/sign-in/email", old)).status == 401
