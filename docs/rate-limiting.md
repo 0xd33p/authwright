@@ -6,11 +6,11 @@ authwright limits how often one client can call each authentication route, to sl
 
 | Routes | Requests | Window |
 | -- | -- | -- |
-| Paths that start with `/sign-in`, `/sign-up`, `/change-password` or `/change-email` | 3 | 10 seconds |
+| Paths that start with `/sign-in`, `/sign-up`, `/change-password` or `/change-email`, and `/verify-password`, `/delete-user` | 3 | 10 seconds |
 | `/request-password-reset`, `/send-verification-email` | 3 | 60 seconds |
 | Every other authentication route | 100 | 10 seconds |
 
-Some of these routes are not implemented yet. Each client has a separate count for each route. The count starts over when one window has passed since the last **allowed** request, so a client that keeps a steady pace below the window keeps adding to it.
+Each client has a separate count for each route. The count starts over when one window has passed since the last **allowed** request, so a client that keeps a steady pace below the window keeps adding to it.
 
 A request over the limit gets status 429, the header `X-Retry-After` with the seconds to wait, and this body:
 
