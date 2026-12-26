@@ -76,6 +76,15 @@ class Session(_CoreModel):
     user_agent: str | None = None
 
 
+class AuthSession(BaseModel):
+    """A valid session and the user it belongs to."""
+
+    model_config = ConfigDict(frozen=True)
+
+    session: Session
+    user: User
+
+
 class Account(_CoreModel):
     """A way for a user to sign in: a password or an external provider."""
 

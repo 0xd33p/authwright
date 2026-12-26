@@ -1,6 +1,6 @@
 # authwright v0.1 design
 
-**Status:** Accepted. The models and database adapters are implemented. The rest is planned.
+**Status:** Accepted. The models, database adapters, password hashing and session routes are implemented. The rest is planned.
 
 This document fixes the public API, the compatibility target and the internal boundaries for v0.1. The upstream reference is better-auth 1.7.32 at commit [`7c1e9f9`](https://github.com/better-auth/better-auth/tree/7c1e9f9e669d0637004d2711d5866a10ab3d9916).
 
@@ -62,6 +62,21 @@ auth = Auth(
 
 Email and password sign-in is off unless `email_password` is set. Invalid configuration raises an error when `Auth` is created, not on the first request. `EmailPassword(hasher=...)` replaces the default scrypt hasher, see [Passwords](passwords.md).
 
+Session lifetimes can be changed. These are the defaults:
+
+```python
+Auth(
+    ...,
+    session=SessionOptions(
+        expires_in=timedelta(days=7),
+        update_age=timedelta(days=1),
+        fresh_age=timedelta(days=1),
+    ),
+)
+```
+
+`GET /list-sessions` requires a session created within `fresh_age`, because its response contains session tokens. `base_path` and `cookie_prefix` are also configurable.
+
 ### FastAPI
 
 ```python
@@ -121,7 +136,7 @@ FastAPI and SQLAlchemy are installed through extras: `authwright[fastapi,sqlalch
 
 ### Request flow
 
-The core works with its own small `AuthRequest` and `AuthResponse` types. For each request it:
+The core works with its own small `AuthRequest` and `AuthResponse` types. `Auth.handle` answers the authentication routes, and `Auth.get_session` reads the session for the application's own routes. For each request to an authentication route, the core:
 
 1. Applies the rate limit (M2)
 2. Checks the origin and redirect URLs (M2)

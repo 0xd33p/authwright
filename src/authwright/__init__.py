@@ -2,16 +2,21 @@
 
 from importlib.metadata import version
 
-from authwright.models import Account, Session, User, Verification
+from authwright.auth import Auth
+from authwright.models import Account, AuthSession, Session, User, Verification
+from authwright.options import SessionOptions
 from authwright.passwords import PasswordHasher, ScryptHasher
 
 __version__ = version("authwright")
 
 __all__ = [
     "Account",
+    "Auth",
+    "AuthSession",
     "PasswordHasher",
     "ScryptHasher",
     "Session",
+    "SessionOptions",
     "User",
     "Verification",
     "__version__",
