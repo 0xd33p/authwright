@@ -127,7 +127,7 @@ flowchart TD
 
 | Module | Responsibility | May import |
 | -- | -- | -- |
-| `authwright` | Configuration, endpoints, sessions, cookies, hashing, errors | Standard library and Pydantic |
+| `authwright` | Configuration, endpoints, sessions, cookies, hashing, errors | Standard library, Pydantic and PyJWT |
 | `authwright.fastapi` | Converts requests and responses, exposes the router and dependencies | Core, FastAPI |
 | `authwright.sqlalchemy` | Model mixins and adapter | Core, SQLAlchemy |
 | `authwright.memory` | Adapter for tests | Core |

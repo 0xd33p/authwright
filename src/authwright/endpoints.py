@@ -11,7 +11,7 @@ from pydantic_core import from_json
 from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings, parse_cookies
 from authwright.http import APIError, AuthRequest
-from authwright.options import EmailPassword, SessionOptions
+from authwright.options import EmailPassword, EmailVerification, SessionOptions
 from authwright.origins import TrustedOrigins
 
 _Body = TypeVar("_Body", bound=BaseModel)
@@ -25,7 +25,18 @@ class AuthContext:
     cookies: CookieSettings
     session: SessionOptions
     email_password: EmailPassword | None
+    email_verification: EmailVerification | None
     origins: TrustedOrigins
+    secret: str = field(repr=False)
+    url: str
+    """The public address of the authentication routes."""
+
+
+@dataclass(frozen=True, slots=True)
+class Redirect:
+    """Returned by a handler to send the browser somewhere else."""
+
+    url: str
 
 
 class RequestContext:
@@ -35,7 +46,12 @@ class RequestContext:
         self.auth = auth
         self.request = request
         self.response_headers: list[tuple[str, str]] = []
+        self.background: list[Callable[[], Awaitable[None]]] = []
         self._cookies = parse_cookies(request.headers.get("cookie", ""))
+
+    def after_response(self, task: Callable[[], Awaitable[None]]) -> None:
+        """Run `task` once the response has been sent."""
+        self.background.append(task)
 
     def signed_cookie(self, name: str) -> str | None:
         return self.auth.cookies.read_signed(self._cookies, name)

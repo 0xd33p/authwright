@@ -9,12 +9,19 @@ from pydantic_core import to_json
 from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings
 from authwright.email_password import EMAIL_PASSWORD_ENDPOINTS
-from authwright.endpoints import AuthContext, RequestContext
+from authwright.email_verification import EMAIL_VERIFICATION_ENDPOINTS
+from authwright.endpoints import AuthContext, Redirect, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import AuthSession
-from authwright.options import EmailPassword, RateLimitOptions, SessionOptions
+from authwright.options import (
+    EmailPassword,
+    EmailVerification,
+    RateLimitOptions,
+    SessionOptions,
+)
 from authwright.origins import SAFE_METHODS, TrustedOrigins
 from authwright.rate_limit import RateLimiter
+from authwright.redirects import to_location_header
 from authwright.sessions import SESSION_ENDPOINTS, read_session
 
 logger = logging.getLogger(__name__)
@@ -42,6 +49,7 @@ class Auth:
         base_path: str = "/api/auth",
         cookie_prefix: str = "better-auth",
         email_password: EmailPassword | None = None,
+        email_verification: EmailVerification | None = None,
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
         rate_limit: RateLimitOptions | None = None,
@@ -65,9 +73,16 @@ class Auth:
             ),
             session=session or SessionOptions(),
             email_password=email_password,
+            email_verification=email_verification,
+            secret=secret,
+            url=f"{url.scheme}://{url.netloc}{base_path}",
             origins=TrustedOrigins(f"{url.scheme}://{url.netloc}", trusted_origins),
         )
-        endpoints = (*SESSION_ENDPOINTS, *EMAIL_PASSWORD_ENDPOINTS)
+        endpoints = (
+            *SESSION_ENDPOINTS,
+            *EMAIL_PASSWORD_ENDPOINTS,
+            *EMAIL_VERIFICATION_ENDPOINTS,
+        )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 
     async def handle(self, request: AuthRequest) -> AuthResponse:
@@ -97,16 +112,21 @@ class Auth:
             data = ctx.json()  # Reject a malformed body even if the endpoint does not read it.
             if request.method not in SAFE_METHODS:
                 origins.check_redirects(request, data)
-            status, body = 200, to_json(await endpoint.handler(ctx))
+            result = await endpoint.handler(ctx)
+            if isinstance(result, Redirect):
+                location = ("location", to_location_header(result.url))
+                return AuthResponse(
+                    302, [*ctx.response_headers, location], background=tuple(ctx.background)
+                )
+            status, body = 200, to_json(result)
         except APIError as error:
             status = error.status
             body = to_json({"code": error.code, "message": error.message})
         except Exception:
             logger.exception("%s %s failed", endpoint.method, endpoint.path)
             return AuthResponse(500)
-        return AuthResponse(
-            status, [*ctx.response_headers, ("content-type", "application/json")], body
-        )
+        headers = [*ctx.response_headers, ("content-type", "application/json")]
+        return AuthResponse(status, headers, body, tuple(ctx.background))
 
     def check_origin(self, request: AuthRequest) -> None:
         """Protect the application's own routes from cross-site requests.

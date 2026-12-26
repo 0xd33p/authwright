@@ -37,6 +37,8 @@ Sign up, which also signs you in:
 curl -c cookies.txt -H 'Content-Type: application/json' -d '{"name":"Ada","email":"ada@example.com","password":"password123"}' http://localhost:8000/api/auth/sign-up/email
 ```
 
+The application does not send email. It prints the verification link in the first terminal. Open that link to verify the address.
+
 Call the protected route:
 
 ```bash

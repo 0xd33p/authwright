@@ -3,8 +3,11 @@
 Framework integrations convert to and from these types.
 """
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +34,16 @@ class AuthResponse:
     headers: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]], repr=False)
     """`set-cookie` can appear several times and must not be merged."""
     body: bytes = field(default=b"", repr=False)
+    background: tuple[Callable[[], Awaitable[None]], ...] = field(default=(), repr=False)
+    """Work to do after sending the response, such as sending email."""
+
+    async def run_background(self) -> None:
+        """Run the background work. Integrations call this after they send the response."""
+        for task in self.background:
+            try:
+                await task()
+            except Exception:
+                logger.exception("A task after the response failed")
 
 
 class APIError(Exception):

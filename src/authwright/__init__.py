@@ -4,7 +4,14 @@ from importlib.metadata import version
 
 from authwright.auth import Auth
 from authwright.models import Account, AuthSession, Session, User, Verification
-from authwright.options import EmailPassword, RateLimitOptions, RateLimitRule, SessionOptions
+from authwright.options import (
+    EmailPassword,
+    EmailVerification,
+    RateLimitOptions,
+    RateLimitRule,
+    SessionOptions,
+    VerificationEmail,
+)
 from authwright.passwords import PasswordHasher, ScryptHasher
 
 __version__ = version("authwright")
@@ -14,6 +21,7 @@ __all__ = [
     "Auth",
     "AuthSession",
     "EmailPassword",
+    "EmailVerification",
     "PasswordHasher",
     "RateLimitOptions",
     "RateLimitRule",
@@ -22,5 +30,6 @@ __all__ = [
     "SessionOptions",
     "User",
     "Verification",
+    "VerificationEmail",
     "__version__",
 ]

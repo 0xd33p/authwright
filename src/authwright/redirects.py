@@ -16,6 +16,13 @@ def is_safe_path(url: str) -> bool:
     return not _CONTROL_CHARACTER.search(url) and not _ENCODED_SEPARATOR.search(path)
 
 
+def add_query_parameter(url: str, name: str, value: str) -> str:
+    """Add to the query of an address, which may already have one and a fragment."""
+    address, hash_sign, fragment = url.partition("#")
+    separator = "&" if "?" in address else "?"
+    return f"{address}{separator}{quote(name)}={quote(value)}{hash_sign}{fragment}"
+
+
 def to_location_header(url: str) -> str:
     """Escape what an HTTP header cannot contain. Leave the rest as it is."""
     return quote(url, safe="!#$%&'()*+,/:;=?@[]~")
