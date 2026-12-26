@@ -3,7 +3,7 @@
 Authentication for Python, ported from [better-auth](https://github.com/better-auth/better-auth), with first-class FastAPI support.
 
 > [!WARNING]
-> authwright is in early development. You cannot sign up or sign in with it yet, and it is not ready for production.
+> authwright is in early development. Users can sign up but not sign in again yet, and it is not ready for production.
 
 authwright is an unofficial project. It is not affiliated with or endorsed by the better-auth team.
 

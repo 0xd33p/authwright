@@ -1,20 +1,15 @@
 import json
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from test_sqlalchemy import AccountModel, Base, SessionModel, UserModel, VerificationModel
 
 from authwright import Auth, Session, SessionOptions, User
 from authwright.adapter import Adapter, Where
 from authwright.endpoints import RequestContext
 from authwright.http import AuthRequest
-from authwright.memory import MemoryAdapter
 from authwright.sessions import start_session
-from authwright.sqlalchemy import SQLAlchemyAdapter
 
 SECRET = "0123456789abcdef0123456789abcdef"
 SESSION_COOKIE = "__Secure-better-auth.session_token"
@@ -22,24 +17,6 @@ REMEMBER_COOKIE = "__Secure-better-auth.dont_remember"
 ATTRIBUTES = "Path=/; HttpOnly; Secure; SameSite=Lax"
 CLEARED = [f"{name}=; Max-Age=0; {ATTRIBUTES}" for name in (SESSION_COOKIE, REMEMBER_COOKIE)]
 DAY = timedelta(days=1)
-
-
-@pytest.fixture(params=["memory", "sqlite"])
-async def adapter(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncGenerator[Adapter]:
-    if request.param == "memory":
-        yield MemoryAdapter()
-        return
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-    yield SQLAlchemyAdapter(
-        async_sessionmaker(engine),
-        user=UserModel,
-        session=SessionModel,
-        account=AccountModel,
-        verification=VerificationModel,
-    )
-    await engine.dispose()
 
 
 class Browser:

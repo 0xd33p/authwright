@@ -1,7 +1,9 @@
 """Options accepted by `Auth`."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
+
+from authwright.passwords import PasswordHasher, ScryptHasher
 
 # Browsers cap cookies at this age, so a longer session would end early.
 _MAX_COOKIE_AGE = timedelta(days=400)
@@ -21,3 +23,20 @@ class SessionOptions:
             raise ValueError("expires_in must be between 1 second and 400 days")
         if self.update_age < timedelta(0) or self.fresh_age < timedelta(0):
             raise ValueError("update_age and fresh_age must not be negative")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EmailPassword:
+    """Turns on sign-up and sign-in with an email address and a password."""
+
+    allow_sign_up: bool = True
+    min_password_length: int = 8
+    max_password_length: int = 128
+    """Hashing very long passwords is slow, so keep a limit."""
+    hasher: PasswordHasher = field(default_factory=ScryptHasher)
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.min_password_length <= self.max_password_length:
+            raise ValueError(
+                "Password lengths must be at least 1, and the minimum must not be higher"
+            )

@@ -7,10 +7,11 @@ from pydantic_core import to_json
 
 from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings
+from authwright.email_password import EMAIL_PASSWORD_ENDPOINTS
 from authwright.endpoints import AuthContext, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import AuthSession
-from authwright.options import SessionOptions
+from authwright.options import EmailPassword, SessionOptions
 from authwright.sessions import SESSION_ENDPOINTS, read_session
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ class Auth:
     """Configuration and request handling, independent of any web framework.
 
     `base_url` is the public origin of the API. Cookies are `Secure` if it uses HTTPS.
+    Email and password sign-in is off unless `email_password` is set.
     """
 
     def __init__(
@@ -32,6 +34,7 @@ class Auth:
         adapter: Adapter,
         base_path: str = "/api/auth",
         cookie_prefix: str = "better-auth",
+        email_password: EmailPassword | None = None,
         session: SessionOptions | None = None,
     ) -> None:
         if len(secret) < _MIN_SECRET_LENGTH:
@@ -51,8 +54,10 @@ class Auth:
                 secret=secret, prefix=cookie_prefix, secure=url.scheme == "https"
             ),
             session=session or SessionOptions(),
+            email_password=email_password,
         )
-        self.endpoints = {(item.method, item.path): item for item in SESSION_ENDPOINTS}
+        endpoints = (*SESSION_ENDPOINTS, *EMAIL_PASSWORD_ENDPOINTS)
+        self.endpoints = {(item.method, item.path): item for item in endpoints}
 
     async def handle(self, request: AuthRequest) -> AuthResponse:
         """Answer a request to one of the authentication routes."""

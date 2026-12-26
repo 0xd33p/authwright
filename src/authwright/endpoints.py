@@ -11,7 +11,7 @@ from pydantic_core import from_json
 from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings, parse_cookies
 from authwright.http import APIError, AuthRequest
-from authwright.options import SessionOptions
+from authwright.options import EmailPassword, SessionOptions
 
 _Body = TypeVar("_Body", bound=BaseModel)
 
@@ -23,6 +23,7 @@ class AuthContext:
     adapter: Adapter
     cookies: CookieSettings
     session: SessionOptions
+    email_password: EmailPassword | None
 
 
 class RequestContext:
@@ -84,3 +85,5 @@ class Endpoint:
     """The path after the base path, such as `/get-session`."""
     handler: Callable[[RequestContext], Awaitable[object]] = field(repr=False)
     """Returns the value to send as JSON."""
+    body: type[BaseModel] | None = None
+    """Describes the body in the API documentation. The handler validates it."""

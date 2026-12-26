@@ -1,6 +1,6 @@
 # authwright v0.1 design
 
-**Status:** Accepted. The models, database adapters, password hashing and session routes are implemented. The rest is planned.
+**Status:** Accepted. The models, database adapters, password hashing, session routes, sign-up and FastAPI integration are implemented. The rest is planned.
 
 This document fixes the public API, the compatibility target and the internal boundaries for v0.1. The upstream reference is better-auth 1.7.32 at commit [`7c1e9f9`](https://github.com/better-auth/better-auth/tree/7c1e9f9e669d0637004d2711d5866a10ab3d9916).
 

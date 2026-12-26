@@ -33,7 +33,11 @@ class MigratingHasher:
 
 Run slow work in a worker thread, as above. Otherwise it blocks every other request.
 
-Passing a hasher to `Auth` is not implemented yet. It arrives with the sign-in endpoints, as `EmailPassword(hasher=MigratingHasher())`.
+Then pass it to `Auth`:
+
+```python
+Auth(..., email_password=EmailPassword(hasher=MigratingHasher()))
+```
 
 ## Malformed hashes
 
