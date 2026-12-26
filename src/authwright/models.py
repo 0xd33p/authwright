@@ -1,0 +1,100 @@
+"""Core models shared by every adapter and integration."""
+
+from datetime import UTC, datetime
+from typing import Annotated
+
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+)
+from pydantic.alias_generators import to_camel
+
+from authwright._ids import generate_id
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _to_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC)
+
+
+def _serialize_datetime(value: datetime) -> str:
+    # The better-auth JavaScript client reads the fraction as a whole number of
+    # milliseconds, so microseconds would shift the date by up to 17 minutes.
+    return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+UTCDatetime = Annotated[
+    AwareDatetime,
+    AfterValidator(_to_utc),
+    PlainSerializer(_serialize_datetime, return_type=str, when_used="json"),
+]
+"""A timezone-aware datetime, converted to UTC. Naive datetimes are rejected."""
+
+# Kept out of both API output and `repr`, so that it does not reach logs either.
+_Secret = Annotated[str | None, Field(exclude=True, repr=False)]
+
+
+class _CoreModel(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        extra="ignore",
+        frozen=True,
+        hide_input_in_errors=True,
+        serialize_by_alias=True,
+        validate_by_alias=True,
+        validate_by_name=True,
+    )
+
+    id: str = Field(default_factory=generate_id)
+    created_at: UTCDatetime = Field(default_factory=_now)
+    updated_at: UTCDatetime = Field(default_factory=_now)
+
+    def to_record(self) -> dict[str, object]:
+        """Return every field for storage, including the ones hidden from API output."""
+        return dict(self)
+
+
+class User(_CoreModel):
+    name: str
+    email: Annotated[str, AfterValidator(str.lower)]
+    email_verified: bool = False
+    image: str | None = None
+
+
+class Session(_CoreModel):
+    user_id: str
+    token: str = Field(repr=False)
+    expires_at: UTCDatetime
+    ip_address: str | None = None
+    user_agent: str | None = None
+
+
+class Account(_CoreModel):
+    """A way for a user to sign in: a password or an external provider."""
+
+    user_id: str
+    provider_id: str
+    account_id: str
+    access_token: _Secret = None
+    refresh_token: _Secret = None
+    id_token: _Secret = None
+    access_token_expires_at: UTCDatetime | None = None
+    refresh_token_expires_at: UTCDatetime | None = None
+    scope: str | None = None
+    password: _Secret = None
+    """The password hash, never the password itself."""
+
+
+class Verification(_CoreModel):
+    """A short-lived value, such as a password reset token."""
+
+    identifier: str = Field(repr=False)
+    value: str = Field(repr=False)
+    expires_at: UTCDatetime
