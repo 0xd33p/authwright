@@ -1,0 +1,37 @@
+# Contributing
+
+Code, documentation, commits and pull requests are written in English.
+
+## Setup
+
+Install [uv](https://docs.astral.sh/uv/), then run:
+
+```bash
+uv sync
+```
+
+## Checks
+
+CI runs the same commands:
+
+```bash
+uv run ruff check
+uv run ruff format --check
+uv run pyright
+uv run pytest
+```
+
+## Porting a feature
+
+The reference is better-auth 1.7.32 at commit [`7c1e9f9`](https://github.com/better-auth/better-auth/tree/7c1e9f9e669d0637004d2711d5866a10ab3d9916).
+
+1. Read the upstream `*.test.ts` file to learn the expected behavior.
+2. Port the relevant cases to pytest.
+3. Write idiomatic Python that passes them. Match behavior, not code structure.
+4. Record any deliberate difference in `docs/differences.md`.
+
+## Pull requests
+
+- Keep each pull request to one change.
+- Use a title such as `feat: add email sign-in` or `fix: reject expired sessions`. Maintainers add the Linear issue ID.
+- Never include real secrets, tokens or user data, including in tests.
