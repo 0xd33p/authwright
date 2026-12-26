@@ -19,6 +19,8 @@ auth = Auth(..., admin=Admin())
 
 Create a database migration for the columns `role`, `banned`, `ban_reason` and `ban_expires`. Existing users get `banned = false` and **no role**.
 
+Only a model built on `AdminUserMixin` is read for these four columns. If your user table already has its own `role` or `banned` column and uses `UserMixin`, authwright ignores it.
+
 | Option | Default | Meaning |
 | -- | -- | -- |
 | `roles` | `("user", "admin")` | Every role that a user can be given |

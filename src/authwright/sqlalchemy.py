@@ -34,6 +34,7 @@ from authwright.adapter import (
     UniqueViolationError,
     Where,
 )
+from authwright.models import ADMIN_USER_FIELDS
 
 _POSTGRESQL_UNIQUE_VIOLATION = "23505"
 _SQLITE_UNIQUE_VIOLATIONS = {"SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UNIQUE"}
@@ -248,7 +249,13 @@ class _SQLAlchemyOperations:
         if name not in self._models:
             if name not in self._mapped_classes:
                 raise SchemaError(f"Unknown model: {name}")
-            self._models[name] = _Model(name, self._mapped_classes[name])
+            mapped_class = self._mapped_classes[name]
+            model = _Model(name, mapped_class)
+            if name == "user" and not issubclass(mapped_class, AdminUserMixin):
+                # Columns of the application's own with these names are not ours to read.
+                for field in ADMIN_USER_FIELDS:
+                    model.columns.pop(field, None)
+            self._models[name] = model
         return self._models[name]
 
     async def _fetch(

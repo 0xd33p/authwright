@@ -68,7 +68,7 @@ class _CoreModel(BaseModel):
         return dict(self)
 
 
-_ADMIN_FIELDS = ("role", "banned", "ban_reason", "ban_expires")
+ADMIN_USER_FIELDS = ("role", "banned", "ban_reason", "ban_expires")
 
 
 class User(_CoreModel):
@@ -88,7 +88,7 @@ class User(_CoreModel):
         # Without an annotation, so that the schema stays that of the model.
         data = handler(self)
         if not self._has_admin_fields():
-            for name in (*_ADMIN_FIELDS, "banReason", "banExpires"):
+            for name in (*ADMIN_USER_FIELDS, "banReason", "banExpires"):
                 data.pop(name, None)
         return data
 
@@ -98,7 +98,7 @@ class User(_CoreModel):
     def to_record(self) -> dict[str, object]:
         record = super().to_record()
         if not self._has_admin_fields():  # The table has no columns for them.
-            for name in _ADMIN_FIELDS:
+            for name in ADMIN_USER_FIELDS:
                 del record[name]
         return record
 

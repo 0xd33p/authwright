@@ -4,12 +4,13 @@ from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from test_sqlalchemy import POSTGRESQL_URL
 
 from authwright import (
@@ -21,6 +22,7 @@ from authwright import (
     EmailPassword,
     EmailVerification,
     RateLimitOptions,
+    VerificationEmail,
 )
 from authwright.adapter import Adapter, Where
 from authwright.fastapi import FastAPIAuth
@@ -32,6 +34,7 @@ from authwright.sqlalchemy import (
     ApiKeyMixin,
     SessionMixin,
     SQLAlchemyAdapter,
+    UserMixin,
     VerificationMixin,
 )
 
@@ -358,7 +361,7 @@ async def test_what_the_routes_refuse() -> None:
     assert code(response) == (400, "YOU_CANNOT_BAN_YOURSELF")
     response = await post("/admin/ban-user", {"userId": "missing"})
     assert code(response) == (404, "USER_NOT_FOUND")
-    for seconds in (0, -1, 10**18):
+    for seconds in (0, -1, 1e-9, 10**18):
         response = await post("/admin/ban-user", {"userId": user_id, "banExpiresIn": seconds})
         assert response.status == 400, seconds
     for role in ("owner", "user,admin", [], ["user", "owner"]):
@@ -438,3 +441,91 @@ async def test_the_ban_reason_stays_out_of_logs(caplog: pytest.LogCaptureFixture
         await app.auth.ban_user(user_id, reason="a-private-reason")
         await app.sign_in("ada")
     assert "a-private-reason" not in caplog.text
+
+
+async def test_the_application_s_own_columns_are_left_alone(tmp_path: Path) -> None:
+    """An application may have had a `role` or `banned` column before roles existed here."""
+
+    class OwnBase(DeclarativeBase): ...
+
+    class OwnUser(UserMixin, OwnBase):
+        role: Mapped[int] = mapped_column(default=7)
+        banned: Mapped[bool] = mapped_column(default=True)
+
+    class OwnSession(SessionMixin, OwnBase): ...
+
+    class OwnAccount(AccountMixin, OwnBase): ...
+
+    class OwnVerification(VerificationMixin, OwnBase): ...
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'own.db'}")
+    async with engine.begin() as connection:
+        await connection.run_sync(OwnBase.metadata.create_all)
+    adapter = SQLAlchemyAdapter(
+        async_sessionmaker(engine),
+        user=OwnUser,
+        session=OwnSession,
+        account=OwnAccount,
+        verification=OwnVerification,
+    )
+    app = App(adapter, admin=None)
+    user_id, cookie = await app.sign_up("ada")
+    assert (await app.sign_in("ada")).status == 200
+    body = (await app.request("GET", "/get-session", cookie=cookie)).body
+    assert not {"role", "banned"} & set(json.loads(body)["user"])
+    assert not {"role", "banned"} & set(await app.row(user_id))
+    await engine.dispose()
+
+
+async def test_the_answer_for_a_taken_address_looks_like_a_new_account() -> None:
+    app = App()
+    app.auth = Auth(
+        secret=SECRET,
+        base_url=ORIGIN,
+        adapter=app.adapter,
+        email_password=EmailPassword(require_email_verification=True),
+        email_verification=EmailVerification(send_verification_email=_ignore),
+        rate_limit=RateLimitOptions(enabled=False),
+        admin=Admin(),
+    )
+    body = {"name": "ada", "email": "ada@example.com", "password": PASSWORD}
+    first = json.loads((await app.request("POST", "/sign-up/email", body)).body)["user"]
+    second = json.loads((await app.request("POST", "/sign-up/email", body)).body)["user"]
+
+    assert first.keys() == second.keys()
+    assert (first["role"], first["banned"]) == (second["role"], second["banned"])
+
+
+async def test_a_banned_user_is_not_signed_in_by_a_verification_link() -> None:
+    links: list[str] = []
+
+    async def send(email: VerificationEmail) -> None:
+        links.append(email.url)
+
+    app = App()
+    app.auth = Auth(
+        secret=SECRET,
+        base_url=ORIGIN,
+        adapter=app.adapter,
+        email_password=EmailPassword(require_email_verification=True),
+        email_verification=EmailVerification(
+            send_verification_email=send, auto_sign_in_after_verification=True
+        ),
+        rate_limit=RateLimitOptions(enabled=False),
+        admin=Admin(),
+    )
+    body = {"name": "ada", "email": "ada@example.com", "password": PASSWORD}
+    response = await app.request("POST", "/sign-up/email", body)
+    await response.run_background()
+    user_id = json.loads(response.body)["user"]["id"]
+    await app.auth.ban_user(user_id, reason="spam")
+
+    query = dict(parse_qsl(urlsplit(links[0]).query)) | {"callbackURL": "/done"}
+    response = await app.auth.handle(AuthRequest("GET", "/api/auth/verify-email", query=query))
+
+    assert (response.status, dict(response.headers)["location"]) == (302, "/done")
+    assert await app.adapter.count("session") == 0
+
+
+async def _ignore(_: object) -> None:
+    pass

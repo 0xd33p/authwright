@@ -263,7 +263,8 @@ async def _verify_email(ctx: RequestContext) -> object:
     if options is not None:
         if options.after_email_verification is not None:
             await options.after_email_verification(user)
-        if options.auto_sign_in_after_verification:
+        # A banned user gets the address verified, and no session.
+        if options.auto_sign_in_after_verification and not user.is_banned:
             current = await read_session(ctx)
             if current is None or current.user.email != email:
                 await start_session(ctx, user.id, remember=True)

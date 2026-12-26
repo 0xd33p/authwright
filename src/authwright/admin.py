@@ -108,7 +108,7 @@ class BanUserBody(BaseModel):
 
     user_id: str
     ban_reason: Annotated[str | None, Field(max_length=_MAX_REASON_LENGTH)] = None
-    ban_expires_in: Annotated[int | float | None, Field(gt=0, le=_MAX_BAN_SECONDS)] = None
+    ban_expires_in: Annotated[int | float | None, Field(ge=1, le=_MAX_BAN_SECONDS)] = None
     """In seconds. Without it, the ban has no end."""
 
 
