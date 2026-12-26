@@ -1,0 +1,86 @@
+"""FastAPI integration."""
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.requests import HTTPConnection
+
+from authwright.auth import Auth
+from authwright.endpoints import Endpoint
+from authwright.http import AuthRequest
+from authwright.models import AuthSession
+
+
+class FastAPIAuth:
+    """Connects `Auth` to a FastAPI application.
+
+    Include `router` in the application, and use `require_session` or `optional_session`
+    with `Depends` in its own routes.
+    """
+
+    def __init__(self, auth: Auth) -> None:
+        self._auth = auth
+        self.router = APIRouter(prefix=auth.base_path, tags=["auth"])
+        for endpoint in auth.endpoints.values():
+            self.router.add_api_route(
+                endpoint.path,
+                self._route(endpoint),
+                methods=[endpoint.method],
+                name=endpoint.path.strip("/").replace("/", "-"),
+                response_class=Response,
+                openapi_extra=_openapi(endpoint),
+            )
+
+    async def require_session(self, connection: HTTPConnection) -> AuthSession:
+        """Return the current session, or answer 401 if nobody is signed in."""
+        current = await self.optional_session(connection)
+        if current is None:
+            raise HTTPException(401, "Unauthorized")
+        return current
+
+    async def optional_session(self, connection: HTTPConnection) -> AuthSession | None:
+        """Return the current session, or `None` if nobody is signed in."""
+        return await self._auth.get_session(_convert_request(connection))
+
+    def _route(self, endpoint: Endpoint) -> Callable[[Request], Awaitable[Response]]:
+        # Built from the endpoint, so it also works in an application with a path prefix.
+        path = f"{self._auth.base_path}{endpoint.path}"
+
+        async def route(request: Request) -> Response:
+            result = await self._auth.handle(
+                _convert_request(request, path=path, body=await request.body())
+            )
+            response = Response(result.body, result.status)
+            for name, value in result.headers:
+                response.headers.append(name, value)
+            return response
+
+        return route
+
+
+def _convert_request(
+    connection: HTTPConnection, *, path: str | None = None, body: bytes = b""
+) -> AuthRequest:
+    headers: dict[str, str] = {}
+    for name, value in connection.headers.items():
+        if name in headers:
+            # HTTP/2 clients may split the Cookie header.
+            separator = "; " if name == "cookie" else ", "
+            value = f"{headers[name]}{separator}{value}"
+        headers[name] = value
+    return AuthRequest(
+        method=connection.scope.get("method", "GET"),  # Missing for WebSockets.
+        path=path or connection.url.path,
+        headers=headers,
+        query=dict(connection.query_params),
+        body=body,
+        client_ip=connection.client.host if connection.client else None,
+    )
+
+
+def _openapi(endpoint: Endpoint) -> dict[str, Any] | None:
+    if endpoint.body is None:
+        return None
+    schema = endpoint.body.model_json_schema()
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}

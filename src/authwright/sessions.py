@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pydantic import BaseModel
 
 from authwright._ids import generate_id
-from authwright.adapter import SortBy, Where
+from authwright.adapter import Operations, SortBy, Where
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
 from authwright.models import AuthSession, Session, User
@@ -18,9 +18,17 @@ _NOT_REMEMBERED_EXPIRES_IN = timedelta(days=1)
 
 
 async def start_session(ctx: RequestContext, user_id: str, *, remember: bool) -> Session:
-    """Create a session for a user who has proved who they are, and set its cookie."""
-    options = ctx.auth.session
-    expires_in = options.expires_in if remember else _NOT_REMEMBERED_EXPIRES_IN
+    """Sign in a user who has proved who they are."""
+    session = await create_session(ctx, ctx.auth.adapter, user_id, remember=remember)
+    set_session_cookies(ctx, session, remember=remember)
+    return session
+
+
+async def create_session(
+    ctx: RequestContext, operations: Operations, user_id: str, *, remember: bool
+) -> Session:
+    """Save a session. Set its cookies only once the transaction, if any, is committed."""
+    expires_in = ctx.auth.session.expires_in if remember else _NOT_REMEMBERED_EXPIRES_IN
     session = Session(
         user_id=user_id,
         token=generate_id(),
@@ -28,16 +36,18 @@ async def start_session(ctx: RequestContext, user_id: str, *, remember: bool) ->
         ip_address=ctx.request.client_ip or "",
         user_agent=ctx.request.headers.get("user-agent", ""),
     )
-    await ctx.auth.adapter.create("session", session.to_record())
+    await operations.create("session", session.to_record())
+    return session
 
+
+def set_session_cookies(ctx: RequestContext, session: Session, *, remember: bool) -> None:
     cookies = ctx.auth.cookies
-    max_age = options.expires_in if remember else None
+    max_age = ctx.auth.session.expires_in if remember else None
     ctx.set_signed_cookie(cookies.session_token, session.token, max_age=max_age)
     if not remember:
         ctx.set_signed_cookie(cookies.dont_remember, "true", max_age=None)
     elif ctx.signed_cookie(cookies.dont_remember) is not None:
         ctx.expire_cookie(cookies.dont_remember)
-    return session
 
 
 async def read_session(ctx: RequestContext) -> AuthSession | None:
@@ -137,12 +147,12 @@ async def _list_sessions(ctx: RequestContext) -> list[Session]:
     return [Session.model_validate(record) for record in records]
 
 
-class _RevokeSessionBody(BaseModel):
+class RevokeSessionBody(BaseModel):
     token: str
 
 
 async def _revoke_session(ctx: RequestContext) -> dict[str, bool]:
-    token = ctx.parse_body(_RevokeSessionBody).token
+    token = ctx.parse_body(RevokeSessionBody).token
     current = await _require_session(ctx)
     # The answer is the same when nothing matches, so it does not reveal that a token exists.
     await ctx.auth.adapter.delete(
@@ -172,7 +182,7 @@ async def _revoke_other_sessions(ctx: RequestContext) -> dict[str, bool]:
 SESSION_ENDPOINTS = (
     Endpoint("GET", "/get-session", _get_session),
     Endpoint("GET", "/list-sessions", _list_sessions),
-    Endpoint("POST", "/revoke-session", _revoke_session),
+    Endpoint("POST", "/revoke-session", _revoke_session, RevokeSessionBody),
     Endpoint("POST", "/revoke-sessions", _revoke_sessions),
     Endpoint("POST", "/revoke-other-sessions", _revoke_other_sessions),
 )
