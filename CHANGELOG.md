@@ -1,0 +1,31 @@
+# Changelog
+
+Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
+
+## 0.1.0a1 (unreleased)
+
+The first alpha. It follows better-auth 1.7.32. **Do not use it in production yet.**
+
+### Features
+
+- Sign-up, sign-in and sign-out with email and password
+- Database sessions in signed cookies, with listing and revocation
+- Email verification, password reset and password change
+- Profile changes, email change and account deletion
+- FastAPI routes and dependencies, and SQLAlchemy model mixins for your own tables
+- Works with the official better-auth JavaScript client
+
+### Protections on by default
+
+- Origin checks against cross-site requests
+- Rate limits, stricter on routes that check a password or send email
+- Passwords hashed with scrypt, in the format better-auth uses
+- Request bodies up to 64 KiB, and length limits on stored text
+
+### Not included
+
+- Social sign-in (Google, GitHub) and plugins
+- Sending email: your application provides the functions that send it
+- Database migrations: use your own tool, such as Alembic
+
+Differences from better-auth are listed in [docs/differences.md](https://github.com/0xd33p/authwright/blob/main/docs/differences.md).

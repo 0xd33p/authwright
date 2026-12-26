@@ -1,6 +1,10 @@
 # Security policy
 
-authwright has no supported release yet and must not be used in production.
+authwright is in alpha and must not be used in production yet.
+
+## Supported versions
+
+Only the newest release gets security fixes. Older pre-releases are not patched, so upgrade to get a fix.
 
 ## Reporting a vulnerability
 
