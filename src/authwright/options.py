@@ -1,10 +1,11 @@
 """Options accepted by `Auth`."""
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Literal
 
+from authwright.models import User
 from authwright.passwords import PasswordHasher, ScryptHasher
 
 # Browsers cap cookies at this age, so a longer session would end early.
@@ -36,12 +37,46 @@ class EmailPassword:
     max_password_length: int = 128
     """Hashing very long passwords is slow, so keep a limit."""
     hasher: PasswordHasher = field(default_factory=ScryptHasher)
+    require_email_verification: bool = False
+    """Refuse sign-in until the address is verified. Sign-up then signs nobody in, and answers
+    the same way when the address is taken."""
+    on_existing_user_sign_up: Callable[[User], Awaitable[None]] | None = None
+    """With required verification, called when someone signs up with a taken address."""
 
     def __post_init__(self) -> None:
         if not 1 <= self.min_password_length <= self.max_password_length:
             raise ValueError(
                 "Password lengths must be at least 1, and the minimum must not be higher"
             )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VerificationEmail:
+    """What to put in the email that asks a user to verify their address."""
+
+    user: User
+    url: str = field(repr=False)
+    """The link to send. Following it verifies the address."""
+    token: str = field(repr=False)
+    """The token in the link, to build a link of your own."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EmailVerification:
+    """Turns on email verification. authwright does not send email itself."""
+
+    send_verification_email: Callable[[VerificationEmail], Awaitable[None]]
+    send_on_sign_up: bool | None = None
+    """`None` sends only if verification is required to sign in."""
+    send_on_sign_in: bool = False
+    """Send again when an unverified user tries to sign in and verification is required."""
+    auto_sign_in_after_verification: bool = False
+    after_email_verification: Callable[[User], Awaitable[None]] | None = None
+    expires_in: timedelta = timedelta(hours=1)
+
+    def __post_init__(self) -> None:
+        if self.expires_in < timedelta(seconds=1):
+            raise ValueError("expires_in must be at least 1 second")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

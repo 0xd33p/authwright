@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.requests import HTTPConnection
+from starlette.background import BackgroundTask
 
 from authwright.auth import Auth
 from authwright.endpoints import Endpoint
@@ -66,7 +67,8 @@ class FastAPIAuth:
             result = await self._auth.handle(
                 _convert_request(request, path=path, body=await request.body())
             )
-            response = Response(result.body, result.status)
+            background = BackgroundTask(result.run_background) if result.background else None
+            response = Response(result.body, result.status, background=background)
             for name, value in result.headers:
                 response.headers.append(name, value)
             return response

@@ -1,14 +1,14 @@
 """Sign-up and sign-in with an email address and a password."""
 
 import logging
-import re
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
-from pydantic_core import PydanticCustomError
 
 from authwright.adapter import UniqueViolationError, Where
+from authwright.email_verification import send_after_response
+from authwright.emails import EMAIL_PATTERN, Email
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
 from authwright.models import Account, User
@@ -18,27 +18,16 @@ from authwright.sessions import create_session, set_session_cookies, start_sessi
 
 logger = logging.getLogger(__name__)
 
-# The rule better-auth uses, from Zod.
-_EMAIL = re.compile(
-    r"(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]"
-    r"@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}"
-)
-
-
-def _check_email(value: str) -> str:
-    if not _EMAIL.fullmatch(value):
-        raise PydanticCustomError("email", "Invalid email address")
-    return value
-
 
 class SignUpBody(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel)
 
     name: str
-    email: Annotated[str, AfterValidator(_check_email)]
+    email: Email
     password: Annotated[str, Field(min_length=1, repr=False)]
     image: str = ""
     remember_me: bool = True
+    callback_url: Annotated[str, Field(alias="callbackURL")] = ""
 
 
 def _length(password: str) -> int:
@@ -75,26 +64,68 @@ async def _sign_up(ctx: RequestContext) -> dict[str, object]:
     _check_password_length(options, body.password)
 
     user = User(name=body.name, email=body.email, image=body.image or None)
-    if await ctx.auth.adapter.find_one("user", [Where("email", user.email)]):
-        raise _user_exists()
+    existing = await ctx.auth.adapter.find_one("user", [Where("email", user.email)])
+    if existing is not None:
+        if options.require_email_verification:
+            # Take as long as for a new account, so that timing does not reveal this one.
+            await options.hasher.hash(body.password)
+        return _sign_up_of_existing_user(ctx, options, user, User.model_validate(existing))
+
     # Hash before the transaction, so that it stays short.
     password_hash = await options.hasher.hash(body.password)
+    session = None
+    try:
+        async with ctx.auth.adapter.transaction() as transaction:
+            try:
+                await transaction.create("user", user.to_record())
+            except UniqueViolationError:  # Another request took the address in the meantime.
+                raise _EmailTaken from None
+            except Exception as error:
+                logger.exception("Could not create the user")
+                raise APIError(422, "FAILED_TO_CREATE_USER", "Failed to create user") from error
+            account = Account(
+                user_id=user.id,
+                provider_id="credential",
+                account_id=user.id,
+                password=password_hash,
+            )
+            await transaction.create("account", account.to_record())
+            if not options.require_email_verification:
+                session = await create_session(ctx, transaction, user.id, remember=body.remember_me)
+    except _EmailTaken:
+        record = await ctx.auth.adapter.find_one("user", [Where("email", user.email)])
+        winner = User.model_validate(record) if record is not None else None
+        return _sign_up_of_existing_user(ctx, options, user, winner)
 
-    async with ctx.auth.adapter.transaction() as transaction:
-        try:
-            await transaction.create("user", user.to_record())
-        except UniqueViolationError:  # Another request took the address in the meantime.
-            raise _user_exists() from None
-        except Exception as error:
-            logger.exception("Could not create the user")
-            raise APIError(422, "FAILED_TO_CREATE_USER", "Failed to create user") from error
-        account = Account(
-            user_id=user.id, provider_id="credential", account_id=user.id, password=password_hash
-        )
-        await transaction.create("account", account.to_record())
-        session = await create_session(ctx, transaction, user.id, remember=body.remember_me)
+    verification = ctx.auth.email_verification
+    if verification is not None:
+        send = verification.send_on_sign_up
+        if options.require_email_verification if send is None else send:
+            send_after_response(ctx, verification, user, body.callback_url)
+    if session is None:
+        return {"token": None, "user": user}
     set_session_cookies(ctx, session, remember=body.remember_me)
     return {"token": session.token, "user": user}
+
+
+class _EmailTaken(Exception):
+    pass
+
+
+def _sign_up_of_existing_user(
+    ctx: RequestContext, options: EmailPassword, attempted: User, existing: User | None
+) -> dict[str, object]:
+    if not options.require_email_verification:
+        raise _user_exists()
+    # Answer as for a new account, so that the response does not reveal that this one exists.
+    notify = options.on_existing_user_sign_up
+    if notify is not None and existing is not None:
+
+        async def tell_the_owner() -> None:
+            await notify(existing)
+
+        ctx.after_response(tell_the_owner)
+    return {"token": None, "user": attempted}
 
 
 class SignInBody(BaseModel):
@@ -111,7 +142,7 @@ async def _sign_in(ctx: RequestContext) -> dict[str, object]:
     options = ctx.auth.email_password
     if options is None:
         raise APIError(400, "EMAIL_PASSWORD_DISABLED", "Email and password is not enabled")
-    if not _EMAIL.fullmatch(body.email):
+    if not EMAIL_PATTERN.fullmatch(body.email):
         raise APIError(400, "INVALID_EMAIL", "Invalid email")
     _check_password_not_too_long(options, body.password)
 
@@ -119,6 +150,12 @@ async def _sign_in(ctx: RequestContext) -> dict[str, object]:
     if user is None:
         # One answer for every reason, so it does not reveal whether the account exists.
         raise APIError(401, "INVALID_EMAIL_OR_PASSWORD", "Invalid email or password")
+
+    if options.require_email_verification and not user.email_verified:
+        verification = ctx.auth.email_verification
+        if verification is not None and verification.send_on_sign_in:
+            send_after_response(ctx, verification, user, body.callback_url)
+        raise APIError(403, "EMAIL_NOT_VERIFIED", "Email not verified")
 
     session = await start_session(ctx, user.id, remember=body.remember_me)
     result: dict[str, object] = {"redirect": False, "token": session.token, "user": user}

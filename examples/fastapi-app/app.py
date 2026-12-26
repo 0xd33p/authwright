@@ -13,7 +13,7 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from authwright import Auth, AuthSession, EmailPassword, User
+from authwright import Auth, AuthSession, EmailPassword, EmailVerification, User, VerificationEmail
 from authwright.fastapi import FastAPIAuth
 from authwright.sqlalchemy import (
     AccountMixin,
@@ -50,6 +50,11 @@ if engine.dialect.name == "sqlite":
         connection.execute("PRAGMA foreign_keys = ON")
 
 
+async def send_verification_email(message: VerificationEmail) -> None:
+    # A real application sends this by email, and never writes the link to a log.
+    print(f"Verify {message.user.email}: {message.url}", flush=True)
+
+
 auth = FastAPIAuth(
     Auth(
         # Never write the secret in code. A missing variable stops the application.
@@ -63,6 +68,9 @@ auth = FastAPIAuth(
             verification=VerificationTable,
         ),
         email_password=EmailPassword(),
+        email_verification=EmailVerification(
+            send_verification_email=send_verification_email, send_on_sign_up=True
+        ),
     )
 )
 

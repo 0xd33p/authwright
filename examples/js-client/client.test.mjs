@@ -107,6 +107,25 @@ test("sign-up signs the user in", async () => {
   assert.ok((await client.getSession()).data.user.createdAt instanceof Date);
 });
 
+test("the emailed link verifies the address", async () => {
+  // The example application prints the link instead of sending it.
+  let link;
+  for (let attempt = 0; attempt < 100 && !link; attempt++) {
+    link = log.match(/Verify ada@example\.com: (\S+)/)?.[1];
+    if (!link) await sleep(20);
+  }
+  assert.ok(link, log);
+  assert.equal((await client.getSession()).data.user.emailVerified, false);
+
+  const token = new URL(link).searchParams.get("token");
+  const { error } = await client.verifyEmail({ query: { token } });
+
+  assert.equal(error, null);
+  assert.equal((await client.getSession()).data.user.emailVerified, true);
+  const again = await client.sendVerificationEmail({ email: user.email });
+  assert.equal(again.error.code, "EMAIL_ALREADY_VERIFIED");
+});
+
 test("the same email cannot sign up twice", async () => {
   const { error } = await client.signUp.email(user);
 
