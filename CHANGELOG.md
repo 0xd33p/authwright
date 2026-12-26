@@ -6,6 +6,8 @@ Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a rele
 
 ### Added
 
+- Roles and bans: `Admin`, `AdminUserMixin`, `ban_user`, `set_role`, `require_role` and three `/admin` routes, see [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md)
+- `FastAPIAuth.auth` returns the wrapped `Auth`. The API key guide of 0.1.0a2 used it before it existed
 - `Auth(host_prefixed_cookies=True)` names the cookies `__Host-`, so that other subdomains cannot set them. Recommended if you do not control every subdomain. Turning it on signs everyone out. See [Other subdomains](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md#other-subdomains)
 
 ### Changed

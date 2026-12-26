@@ -88,9 +88,12 @@ async def verify_key(adapter: Adapter, key: str) -> ApiKeyUser | None:
         user = await adapter.find_one("user", [Where("id", stored.reference_id)])
         if user is None:
             return None
+        owner = User.model_validate(user)
+        if owner.is_banned:
+            return None
         used = await _count_use(adapter, stored, now)
         if used is not None:
-            return ApiKeyUser(api_key=used, user=User.model_validate(user))
+            return ApiKeyUser(api_key=used, user=owner)
 
 
 async def _count_use(adapter: Adapter, key: ApiKey, now: datetime) -> ApiKey | None:

@@ -65,7 +65,7 @@ async def _sign_up(ctx: RequestContext) -> dict[str, object]:
         )
     check_password_length(options, body.password)
 
-    user = User(name=body.name, email=body.email, image=body.image or None)
+    user = User(name=body.name, email=body.email, image=body.image or None, **ctx.new_user_fields())
     existing = await ctx.auth.adapter.find_one("user", [Where("email", user.email)])
     if existing is not None:
         if options.require_email_verification:

@@ -14,6 +14,7 @@ from authwright.models import (
 )
 from authwright.options import (
     AccountDeletionEmail,
+    Admin,
     ApiKeys,
     ChangeEmail,
     ChangeEmailConfirmation,
@@ -34,6 +35,7 @@ __version__ = version("authwright")
 __all__ = [
     "Account",
     "AccountDeletionEmail",
+    "Admin",
     "ApiKey",
     "ApiKeyUser",
     "ApiKeys",

@@ -34,6 +34,11 @@ class FastAPIAuth:
                 openapi_extra=_openapi(endpoint),
             )
 
+    @property
+    def auth(self) -> Auth:
+        """The wrapped `Auth`, for server code such as `auth.auth.set_role`."""
+        return self._auth
+
     async def require_session(self, connection: HTTPConnection) -> AuthSession:
         """Return the current session, or answer 401 if nobody is signed in."""
         current = await self.optional_session(connection)
@@ -44,6 +49,22 @@ class FastAPIAuth:
     async def optional_session(self, connection: HTTPConnection) -> AuthSession | None:
         """Return the current session, or `None` if nobody is signed in."""
         return await self._auth.get_session(_convert_request(connection))
+
+    def require_role(self, *roles: str) -> Callable[[HTTPConnection], Awaitable[AuthSession]]:
+        """Return a dependency that requires a signed-in user with one of these roles.
+
+        It answers 401 without a session and 403 without the role.
+        """
+        if not roles:
+            raise ValueError("Name at least one role")
+
+        async def dependency(connection: HTTPConnection) -> AuthSession:
+            current = await self.require_session(connection)
+            if not current.user.has_role(*roles):
+                raise HTTPException(403, "Forbidden")
+            return current
+
+        return dependency
 
     async def require_api_key(self, connection: HTTPConnection) -> ApiKeyUser:
         """Return the key and user of the request, or answer 401. Answer 429 over the limit."""

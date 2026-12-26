@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     and_,
     delete,
+    false,
     func,
     insert,
     select,
@@ -33,6 +34,7 @@ from authwright.adapter import (
     UniqueViolationError,
     Where,
 )
+from authwright.models import ADMIN_USER_FIELDS
 
 _POSTGRESQL_UNIQUE_VIOLATION = "23505"
 _SQLITE_UNIQUE_VIOLATIONS = {"SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UNIQUE"}
@@ -51,6 +53,16 @@ class UserMixin(_CoreMixin):
     email: Mapped[str] = mapped_column(String, unique=True)
     email_verified: Mapped[bool] = mapped_column(default=False)
     image: Mapped[str | None] = mapped_column(Text)
+
+
+class AdminUserMixin(UserMixin):
+    """The user model when roles and bans are turned on."""
+
+    role: Mapped[str | None] = mapped_column(String)
+    # A default in the database too, so that a migration fills the rows that exist.
+    banned: Mapped[bool] = mapped_column(default=False, server_default=false())
+    ban_reason: Mapped[str | None] = mapped_column(Text)
+    ban_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SessionMixin(_CoreMixin):
@@ -237,7 +249,13 @@ class _SQLAlchemyOperations:
         if name not in self._models:
             if name not in self._mapped_classes:
                 raise SchemaError(f"Unknown model: {name}")
-            self._models[name] = _Model(name, self._mapped_classes[name])
+            mapped_class = self._mapped_classes[name]
+            model = _Model(name, mapped_class)
+            if name == "user" and not issubclass(mapped_class, AdminUserMixin):
+                # Columns of the application's own with these names are not ours to read.
+                for field in ADMIN_USER_FIELDS:
+                    model.columns.pop(field, None)
+            self._models[name] = model
         return self._models[name]
 
     async def _fetch(

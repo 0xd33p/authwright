@@ -63,6 +63,12 @@ authwright.google.Google = partial(
 )
 sys.path.insert(0, str(Path(__file__).parent.parent / "fastapi-app"))
 
-from app import app  # noqa: E402
+from app import app, auth  # noqa: E402
+
+
+@app.post("/test/make-admin/{user_id}")
+async def make_admin(user_id: str) -> None:
+    await auth.auth.set_role(user_id, "admin")
+
 
 __all__ = ["app"]

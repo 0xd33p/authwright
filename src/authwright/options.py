@@ -180,6 +180,26 @@ class ApiKeys:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Admin:
+    """Turns on roles and bans. The user model needs `AdminUserMixin`."""
+
+    roles: tuple[str, ...] = ("user", "admin")
+    """Every role that a user can be given."""
+    default_role: str = "user"
+    admin_roles: tuple[str, ...] = ("admin",)
+    """Roles that may use the `/admin` routes."""
+
+    def __post_init__(self) -> None:
+        if any(not role or "," in role for role in self.roles):
+            raise ValueError("A role must not be empty or contain a comma")
+        unknown = {self.default_role, *self.admin_roles} - set(self.roles)
+        if unknown:
+            raise ValueError(f"Not listed in roles: {', '.join(sorted(unknown))}")
+        if self.default_role in self.admin_roles:
+            raise ValueError("default_role must not be an admin role")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RateLimitOptions:
     """Limits how often one client can call each authentication route. On by default."""
 

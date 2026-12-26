@@ -2,12 +2,15 @@
 
 import logging
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import cast
 from urllib.parse import urlsplit
 
 from pydantic_core import to_json
 
+from authwright import admin as admin_actions
 from authwright.adapter import Adapter, Where
+from authwright.admin import ADMIN_ENDPOINTS
 from authwright.api_keys import (
     API_KEY_ENDPOINTS,
     rate_limit_fields,
@@ -22,6 +25,7 @@ from authwright.endpoints import AuthContext, Endpoint, Redirect, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import ApiKeyUser, AuthSession
 from authwright.options import (
+    Admin,
     ApiKeys,
     ChangeEmail,
     DeleteUser,
@@ -70,7 +74,7 @@ class Auth:
     `host_prefixed_cookies` names them `__Host-`, so that other subdomains cannot set them.
     Email and password sign-in is off unless `email_password` is set. `social_providers` lists
     services such as Google that users can sign in with. `api_keys` lets users create keys for
-    scripts and other programs.
+    scripts and other programs. `admin` turns on roles and bans.
     `trusted_origins` lists other sites, such as a frontend, that may send requests and be
     redirected to. It accepts `*` and `?` wildcards. The origin of `base_url` is always trusted.
     Requests to the authentication routes are rate limited unless `rate_limit` turns it off.
@@ -92,6 +96,7 @@ class Auth:
         delete_user: DeleteUser | None = None,
         social_providers: Sequence[SocialProvider] = (),
         api_keys: ApiKeys | None = None,
+        admin: Admin | None = None,
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
         rate_limit: RateLimitOptions | None = None,
@@ -132,6 +137,7 @@ class Auth:
             delete_user=delete_user,
             social_providers=providers,
             api_keys=api_keys,
+            admin=admin,
             limits=self._rate_limiter,
             secret=secret,
             url=f"{url.scheme}://{url.netloc}{base_path}",
@@ -147,6 +153,7 @@ class Auth:
             *DELETE_USER_ENDPOINTS,
             *SOCIAL_ENDPOINTS,
             *(API_KEY_ENDPOINTS if api_keys else ()),
+            *(ADMIN_ENDPOINTS if admin else ()),
         )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 
@@ -249,3 +256,29 @@ class Auth:
         data = rate_limit_fields(limit) | {"request_count": 0, "last_request": None}
         record = await self.context.adapter.update("api_key", [Where("id", key_id)], data)
         return record is not None
+
+    async def ban_user(
+        self, user_id: str, *, reason: str | None = None, expires_in: timedelta | None = None
+    ) -> bool:
+        """Ban a user, end every session and refuse the API keys. Return whether they exist.
+
+        Only server code can call these methods. Check who may before calling them.
+        """
+        self._require_admin()
+        return (
+            await admin_actions.ban(self.context.adapter, user_id, reason, expires_in) is not None
+        )
+
+    async def unban_user(self, user_id: str) -> bool:
+        self._require_admin()
+        return await admin_actions.unban(self.context.adapter, user_id) is not None
+
+    async def set_role(self, user_id: str, role: str | list[str]) -> bool:
+        """Give a user one role or several, from `Admin.roles`. This makes the first admin."""
+        joined = admin_actions.join_roles(self._require_admin(), role)
+        return await admin_actions.change_role(self.context.adapter, user_id, joined) is not None
+
+    def _require_admin(self) -> Admin:
+        if self.context.admin is None:
+            raise RuntimeError("Roles and bans are off. Set admin on Auth")
+        return self.context.admin

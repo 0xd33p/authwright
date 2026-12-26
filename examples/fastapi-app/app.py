@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from authwright import (
+    Admin,
     ApiKeys,
     ApiKeyUser,
     Auth,
@@ -31,10 +32,10 @@ from authwright.fastapi import FastAPIAuth
 from authwright.google import Google
 from authwright.sqlalchemy import (
     AccountMixin,
+    AdminUserMixin,
     ApiKeyMixin,
     SessionMixin,
     SQLAlchemyAdapter,
-    UserMixin,
     VerificationMixin,
 )
 
@@ -42,7 +43,7 @@ from authwright.sqlalchemy import (
 class Base(DeclarativeBase): ...
 
 
-class UserTable(UserMixin, Base): ...
+class UserTable(AdminUserMixin, Base): ...
 
 
 class SessionTable(SessionMixin, Base): ...
@@ -102,6 +103,7 @@ auth = FastAPIAuth(
         ),
         social_providers=social_providers,
         api_keys=ApiKeys(default_prefix="example_"),
+        admin=Admin(),
         change_email=ChangeEmail(),
         delete_user=DeleteUser(),
         email_password=EmailPassword(
@@ -136,4 +138,12 @@ async def me(current: Annotated[AuthSession, Depends(auth.require_session)]) -> 
 @app.get("/api/v1/me")
 async def me_by_key(current: Annotated[ApiKeyUser, Depends(auth.require_api_key)]) -> User:
     """A route that programs call with `Authorization: Bearer <key>`."""
+    return current.user
+
+
+@app.get("/admin-only")
+async def admin_only(
+    current: Annotated[AuthSession, Depends(auth.require_role("admin"))],
+) -> User:
+    """The first admin is made in server code: `await auth.auth.set_role(user_id, "admin")`."""
     return current.user
