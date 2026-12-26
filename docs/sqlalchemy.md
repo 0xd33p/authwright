@@ -39,6 +39,15 @@ You can add your own columns. They must be nullable or have a default, because a
 Override what differs. When you rename the user table, override both foreign keys too:
 
 ```python
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from authwright.sqlalchemy import AccountMixin, SessionMixin, UserMixin
+
+
+class Base(DeclarativeBase): ...
+
+
 class User(UserMixin, Base):
     __tablename__ = "users"
 
@@ -93,6 +102,9 @@ SQLite ignores foreign keys unless you enable them for every connection. Without
 
 ```python
 from sqlalchemy import event
+from sqlalchemy.ext.asyncio import create_async_engine
+
+engine = create_async_engine("sqlite+aiosqlite:///app.db")
 
 
 @event.listens_for(engine.sync_engine, "connect")

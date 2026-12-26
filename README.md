@@ -43,19 +43,18 @@ from authwright import Auth, AuthSession, EmailPassword, User
 from authwright.fastapi import FastAPIAuth
 
 app = FastAPI()
-auth = FastAPIAuth(
-    Auth(
-        secret=os.environ["AUTHWRIGHT_SECRET"],
-        base_url="http://localhost:8000",
-        adapter=adapter,
-        email_password=EmailPassword(),
-    )
+auth = Auth(
+    secret=os.environ["AUTHWRIGHT_SECRET"],
+    base_url="http://localhost:8000",
+    adapter=adapter,
+    email_password=EmailPassword(),
 )
-app.include_router(auth.router)
+fastapi_auth = FastAPIAuth(auth)
+app.include_router(fastapi_auth.router)
 
 
 @app.get("/me")
-async def me(current: Annotated[AuthSession, Depends(auth.require_session)]) -> User:
+async def me(current: Annotated[AuthSession, Depends(fastapi_auth.require_session)]) -> User:
     return current.user
 ```
 

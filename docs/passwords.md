@@ -36,6 +36,8 @@ Run slow work in a worker thread, as above. Otherwise it blocks every other requ
 Then pass it to `Auth`:
 
 ```python
+from authwright import Auth, EmailPassword
+
 Auth(..., email_password=EmailPassword(hasher=MigratingHasher()))
 ```
 

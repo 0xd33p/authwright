@@ -38,19 +38,31 @@ await auth.set_role(user_id, "admin")
 ## Protect a route
 
 ```python
+from typing import Annotated
+
+from fastapi import Depends
+
+from authwright import AuthSession
+from authwright.fastapi import FastAPIAuth
+
+fastapi_auth = FastAPIAuth(auth)
+app.include_router(fastapi_auth.router)
+
+
 @app.get("/admin/reports")
 async def reports(
     current: Annotated[AuthSession, Depends(fastapi_auth.require_role("admin"))],
-) -> list[str]: ...
+) -> list[str]:
+    return []
 ```
 
-It answers 401 without a session and 403 without one of the roles. `user.has_role("admin")` does the same check in your code. Here `fastapi_auth` is the `FastAPIAuth` that wraps `auth`.
-
-`require_api_key` does not check roles. To limit a route that takes API keys, check `current.user.has_role(...)` in it.
+It answers 401 without a session and 403 without one of the roles. `user.has_role("admin")` does the same check in your code. `require_api_key` does not check roles. To limit a route that takes API keys, check `current.user.has_role(...)` in it.
 
 ## Ban a user
 
 ```python
+from datetime import timedelta
+
 await auth.ban_user(user_id, reason="spam", expires_in=timedelta(days=7))
 await auth.unban_user(user_id)
 ```

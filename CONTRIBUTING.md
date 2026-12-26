@@ -33,6 +33,8 @@ AUTHWRIGHT_TEST_POSTGRESQL_URL=postgresql+asyncpg://postgres:postgres@localhost/
 
 CI also drives the [example application](examples/fastapi-app) with the official better-auth [JavaScript client](examples/js-client). It needs Node.js 22 or later.
 
+**Every example in the README and the docs is run.** Python blocks are run and type checked by `tests/test_docs.py`, JavaScript blocks by the client test. Write them so that a reader can copy them: with their imports, and calling `Auth` `auth` and `FastAPIAuth` `fastapi_auth`. Objects that the application has already are defined in `tests/doc_examples.py`.
+
 Maintainers publish releases as described in [docs/releasing.md](docs/releasing.md).
 
 ## Porting a feature
