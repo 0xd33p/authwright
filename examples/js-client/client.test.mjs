@@ -373,3 +373,24 @@ test("an admin bans and unbans a user", async () => {
   assert.equal((await client.admin.unbanUser({ userId: eve.user.id })).data.user.banned, false);
   assert.equal((await client.signIn.email({ email: target.email, password }, from())).error, null);
 });
+test("a user lists, unlinks and links sign-in methods", async () => {
+  cookies.clear();
+  const email = "ken@example.com";
+  const from = { headers: { "x-forwarded-for": "198.51.100.200" } };
+  await client.signUp.email({ name: "Ken", email, password: "password123" }, from);
+
+  const linked = await client.linkSocial({ provider: "google", callbackURL: "/settings" });
+  assert.equal(linked.error, null);
+  const back = await approveAtGoogle(linked.data.url, { sub: "google-ken", email });
+  assert.equal(back.headers.get("location"), "/settings");
+
+  const { data: accounts } = await client.listAccounts();
+  assert.deepEqual(accounts.map((item) => item.providerId), ["credential", "google"]);
+  assert.ok(accounts[1].createdAt instanceof Date);
+  assert.ok(!JSON.stringify(accounts).includes("password"));
+
+  assert.equal((await client.unlinkAccount({ accountId: accounts[1].id })).error, null);
+  const last = await client.unlinkAccount({ accountId: accounts[0].id });
+  assert.equal(last.error.code, "FAILED_TO_UNLINK_LAST_ACCOUNT");
+});
+

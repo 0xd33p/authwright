@@ -12,7 +12,7 @@ from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
 from authwright.models import AuthSession, User
 from authwright.options import Admin
-from authwright.sessions import require_session
+from authwright.sessions import require_fresh_session, require_session
 
 _NO_REASON = "No reason"
 _MAX_REASON_LENGTH = 1000
@@ -90,13 +90,6 @@ async def _require_admin(ctx: RequestContext, code: str, action: str) -> AuthSes
     return current
 
 
-def _require_fresh(ctx: RequestContext, current: AuthSession) -> None:
-    """For changes that give access."""
-    fresh_age = ctx.auth.session.fresh_age
-    if fresh_age and datetime.now(UTC) - current.session.created_at >= fresh_age:
-        raise APIError(403, "SESSION_NOT_FRESH", "Session is not fresh")
-
-
 def _found(user: User | None) -> dict[str, object]:
     if user is None:
         raise APIError(404, "USER_NOT_FOUND", "User not found")
@@ -131,7 +124,7 @@ class UnbanUserBody(BaseModel):
 async def _unban_user(ctx: RequestContext) -> dict[str, object]:
     body = ctx.parse_body(UnbanUserBody)
     current = await _require_admin(ctx, "YOU_ARE_NOT_ALLOWED_TO_BAN_USERS", "ban users")
-    _require_fresh(ctx, current)
+    require_fresh_session(ctx, current)
     return _found(await unban(ctx.auth.adapter, body.user_id))
 
 
@@ -147,7 +140,7 @@ async def _set_role(ctx: RequestContext) -> dict[str, object]:
     current = await _require_admin(
         ctx, "YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE", "change users role"
     )
-    _require_fresh(ctx, current)
+    require_fresh_session(ctx, current)
     options = _options(ctx)
     try:
         role = join_roles(options, body.role)

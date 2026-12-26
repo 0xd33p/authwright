@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from authwright._ids import generate_id
+from authwright.accounts import lock_user
 from authwright.adapter import Operations, UniqueViolationError, Where
 from authwright.emails import EMAIL_PATTERN
 from authwright.endpoints import Endpoint, Redirect, RequestContext
@@ -26,7 +27,12 @@ from authwright.models import (
     Verification,
 )
 from authwright.redirects import add_query_parameter, to_location_header
-from authwright.sessions import start_session
+from authwright.sessions import (
+    read_session,
+    require_fresh_session,
+    require_session,
+    start_session,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +113,8 @@ class _State(BaseModel):
     new_user_url: str
     code_verifier: str = Field(repr=False)
     nonce: str = Field(repr=False)
+    link_user_id: str | None = None
+    """Set when a signed-in user is adding this account, instead of signing in."""
 
 
 def _identifier(state: str) -> str:
@@ -123,6 +131,17 @@ def _code_challenge(code_verifier: str) -> str:
 
 
 async def _sign_in_social(ctx: RequestContext) -> dict[str, object]:
+    return await _start(ctx, link_user_id=None)
+
+
+async def _link_social(ctx: RequestContext) -> dict[str, object]:
+    current = await require_session(ctx)
+    # A linked account is another way in, which outlives this session.
+    require_fresh_session(ctx, current)
+    return await _start(ctx, link_user_id=current.user.id)
+
+
+async def _start(ctx: RequestContext, *, link_user_id: str | None) -> dict[str, object]:
     raw = ctx.json()
     if isinstance(raw, dict) and "idToken" in raw:
         # Refused rather than ignored, so that the client does not get a redirect instead.
@@ -140,6 +159,7 @@ async def _sign_in_social(ctx: RequestContext) -> dict[str, object]:
         new_user_url=body.new_user_callback_url,
         code_verifier=generate_id(128),
         nonce=generate_id(32),
+        link_user_id=link_user_id,
     )
     now = datetime.now(UTC)
     await ctx.auth.adapter.delete_many("verification", [Where("expires_at", now, "lt")])
@@ -206,6 +226,9 @@ async def _callback(ctx: RequestContext) -> Redirect:
     if state is None:
         return _error_redirect("/", "state_mismatch")
     try:
+        if state.link_user_id is not None:
+            await _finish_link(ctx, state, state.link_user_id)
+            return Redirect(state.callback_url)
         is_new, user = await _finish_sign_in(ctx, state)
     except _Refused as refused:
         logger.warning("Refused a social sign-in: %s", refused.code)
@@ -219,8 +242,10 @@ async def _callback(ctx: RequestContext) -> Redirect:
     return Redirect((state.new_user_url if is_new else "") or state.callback_url)
 
 
-async def _finish_sign_in(ctx: RequestContext, state: _State) -> tuple[bool, User]:
-    """Return the user to sign in, and whether it is new."""
+async def _ask_provider(
+    ctx: RequestContext, state: _State
+) -> tuple[SocialProvider, OAuthTokens, OAuthProfile, str]:
+    """Return what the provider says about who came back, and the address in lower case."""
     provider = ctx.auth.social_providers.get(ctx.path_params["id"])
     if provider is None or provider.id != state.provider:
         raise _Refused("oauth_provider_not_found")
@@ -245,10 +270,53 @@ async def _finish_sign_in(ctx: RequestContext, state: _State) -> tuple[bool, Use
     if not EMAIL_PATTERN.fullmatch(email) or "\0" in profile.account_id:
         raise _Refused("unable_to_get_user_info")
 
+    return provider, tokens, profile, email
+
+
+async def _finish_sign_in(ctx: RequestContext, state: _State) -> tuple[bool, User]:
+    """Return the user to sign in, and whether it is new."""
+    provider, tokens, profile, email = await _ask_provider(ctx, state)
     try:
         return await _find_or_create_user(ctx, provider, tokens, profile, email)
     except UniqueViolationError:  # Another request created this user in the meantime.
         return await _find_or_create_user(ctx, provider, tokens, profile, email)
+
+
+async def _finish_link(ctx: RequestContext, state: _State, user_id: str) -> None:
+    provider, tokens, profile, email = await _ask_provider(ctx, state)
+    # The browser has to be signed in as the same user still: not signed out, not banned,
+    # and not someone else by now.
+    current = await read_session(ctx)
+    if current is None or current.user.id != user_id:
+        raise _Refused("unable_to_link_account")
+    if not profile.email_verified:
+        raise _Refused("unable_to_link_account")
+    if email != current.user.email:
+        raise _Refused("email_does_not_match")
+    if not await _add_account(ctx, user_id, provider, tokens, profile):
+        raise _Refused("account_already_linked_to_different_user")
+
+
+async def _add_account(
+    ctx: RequestContext,
+    user_id: str,
+    provider: SocialProvider,
+    tokens: OAuthTokens,
+    profile: OAuthProfile,
+) -> bool:
+    """Link the account at the provider to the user. Return `False` if another user has it."""
+    async with ctx.auth.adapter.transaction() as transaction:
+        # So that two requests that finish together do not save the account twice.
+        await lock_user(transaction, user_id)
+        linked = await transaction.find_one(
+            "account",
+            [Where("provider_id", provider.id), Where("account_id", profile.account_id)],
+        )
+        if linked is None:
+            await transaction.create("account", _new_account(user_id, provider, tokens, profile))
+        elif linked["user_id"] == user_id:
+            await _save_tokens(transaction, str(linked["id"]), tokens)
+        return linked is None or linked["user_id"] == user_id
 
 
 async def _find_or_create_user(
@@ -279,7 +347,8 @@ async def _find_or_create_user(
             raise _Refused("account_not_linked")
         if user.is_banned:  # Nor does a banned user get another way to sign in.
             raise _Refused("banned")
-        await adapter.create("account", _new_account(user.id, provider, tokens, profile))
+        if not await _add_account(ctx, user.id, provider, tokens, profile):
+            raise _Refused("account_not_linked")
         return False, user
 
     # A new account for an unproven address would block, or later share, the owner's account.
@@ -332,6 +401,7 @@ async def _save_tokens(operations: Operations, account_id: str, tokens: OAuthTok
 
 
 SOCIAL_ENDPOINTS = (
+    Endpoint("POST", "/link-social", _link_social, SocialSignInBody),
     Endpoint("POST", "/sign-in/social", _sign_in_social, SocialSignInBody, signs_in=True),
     # A browser arrives here from the provider, so the request is cross-site by design.
     Endpoint("GET", "/callback/{id}", _callback),
