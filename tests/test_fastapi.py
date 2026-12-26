@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any
 
@@ -15,6 +16,14 @@ SESSION_COOKIE = "__Secure-better-auth.session_token"
 REMEMBER_COOKIE = "__Secure-better-auth.dont_remember"
 ADA = {"name": "Ada", "email": "Ada@Example.com", "password": "password123"}
 SIGN_UP = "/api/auth/sign-up/email"
+SIGN_IN = "/api/auth/sign-in/email"
+SIGN_OUT = "/api/auth/sign-out"
+CREDENTIALS = {"email": "ada@example.com", "password": "password123"}
+INVALID = {"code": "INVALID_EMAIL_OR_PASSWORD", "message": "Invalid email or password"}
+CLEARED = [
+    f"{name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"
+    for name in (SESSION_COOKIE, REMEMBER_COOKIE)
+]
 
 
 def make_app(adapter: Adapter, email_password: EmailPassword | None) -> FastAPI:
@@ -216,6 +225,177 @@ async def test_sign_up_can_be_off(adapter: Adapter, options: EmailPassword | Non
     )
 
 
+@pytest.fixture
+async def ada(client: AsyncClient) -> dict[str, Any]:
+    """A user who has signed up and is signed out again."""
+    user: dict[str, Any] = (await client.post(SIGN_UP, json=ADA)).json()["user"]
+    client.cookies.clear()
+    return user
+
+
+async def test_sign_in(adapter: Adapter, client: AsyncClient, ada: dict[str, Any]) -> None:
+    response = await client.post(SIGN_IN, json=CREDENTIALS | {"email": "ADA@example.com"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body == {"redirect": False, "token": body["token"], "user": ada}
+    [cookie] = response.headers.get_list("set-cookie")
+    assert cookie.startswith(f"{SESSION_COOKIE}={body['token']}.")
+    assert "; Max-Age=604800; " in cookie
+    assert "location" not in response.headers
+    assert (await client.get("/me")).json() == "ada@example.com"
+    assert await counts(adapter) == [1, 1, 2]  # Signing in does not end other sessions.
+
+
+async def test_sign_in_without_being_remembered(client: AsyncClient, ada: object) -> None:
+    response = await client.post(SIGN_IN, json=CREDENTIALS | {"rememberMe": False})
+
+    cookies = response.headers.get_list("set-cookie")
+    assert [cookie.partition("=")[0] for cookie in cookies] == [SESSION_COOKIE, REMEMBER_COOKIE]
+    assert not any("Max-Age" in cookie for cookie in cookies)
+
+
+@pytest.mark.parametrize("reason", ["password", "email", "account", "hash", "other account"])
+async def test_every_failed_sign_in_looks_the_same(
+    adapter: Adapter,
+    client: AsyncClient,
+    ada: dict[str, Any],
+    reason: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = dict(CREDENTIALS)
+    where = [Where("user_id", ada["id"])]
+    if reason == "password":
+        body["password"] = "wrong"
+    elif reason == "email":
+        body["email"] = "grace@example.com"
+    elif reason == "account":
+        await adapter.delete_many("account", where)
+    elif reason == "hash":
+        await adapter.update_many("account", where, {"password": None})
+    else:
+        await adapter.update_many("account", where, {"provider_id": "github"})
+    hashed: list[str] = []
+    scrypt = hashlib.scrypt
+
+    def record(*args: Any, **kwargs: Any) -> bytes:
+        hashed.append("password")
+        return scrypt(*args, **kwargs)
+
+    monkeypatch.setattr("hashlib.scrypt", record)
+
+    response = await client.post(SIGN_IN, json=body)
+
+    assert (response.status_code, response.json()) == (401, INVALID)
+    assert "set-cookie" not in response.headers
+    assert len(hashed) == 1  # The same work, so the time does not give the reason away.
+    assert await adapter.count("session") == 1
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"email": "bad"}, "INVALID_EMAIL"),
+        ({"email": None}, "VALIDATION_ERROR"),
+        ({"password": "x" * 129}, "PASSWORD_TOO_LONG"),
+        ({"password": 5}, "VALIDATION_ERROR"),
+        ({"rememberMe": None}, "VALIDATION_ERROR"),
+        ({"callbackURL": 5}, "VALIDATION_ERROR"),
+    ],
+    ids=lambda value: str(value)[:20],
+)
+async def test_invalid_sign_in(client: AsyncClient, changes: dict[str, Any], code: str) -> None:
+    response = await client.post(SIGN_IN, json=CREDENTIALS | changes)
+
+    assert (response.status_code, response.json()["code"]) == (400, code)
+
+
+async def test_sign_in_can_be_off(adapter: Adapter) -> None:
+    async with make_client(make_app(adapter, None)) as client:
+        response = await client.post(SIGN_IN, json=CREDENTIALS)
+
+    assert (response.status_code, response.json()["code"]) == (400, "EMAIL_PASSWORD_DISABLED")
+
+
+async def test_users_can_sign_in_when_sign_up_is_off(adapter: Adapter, ada: object) -> None:
+    app = make_app(adapter, EmailPassword(allow_sign_up=False))
+    async with make_client(app) as client:
+        assert (await client.post(SIGN_IN, json=CREDENTIALS)).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("url", "location"),
+    [("/dashboard?tab=1#top", "/dashboard?tab=1#top"), ("/trang-chủ", "/trang-ch%E1%BB%A7")],
+)
+async def test_sign_in_with_a_callback_url(
+    client: AsyncClient, ada: object, url: str, location: str
+) -> None:
+    response = await client.post(SIGN_IN, json=CREDENTIALS | {"callbackURL": url})
+
+    assert response.status_code == 200
+    assert (response.json()["redirect"], response.json()["url"]) == (True, url)
+    assert response.headers["location"] == location
+
+
+async def test_sign_in_rejects_a_callback_url_on_another_site(
+    client: AsyncClient, ada: object
+) -> None:
+    response = await client.post(SIGN_IN, json=CREDENTIALS | {"callbackURL": "//evil.example"})
+
+    assert response.status_code == 403
+    assert response.json() == {"code": "INVALID_CALLBACK_URL", "message": "Invalid callbackURL"}
+    assert "set-cookie" not in response.headers
+
+
+async def test_sign_out(adapter: Adapter, client: AsyncClient) -> None:
+    await client.post(SIGN_UP, json=ADA)
+    cookies = dict(client.cookies)
+
+    response = await client.post(SIGN_OUT)
+
+    assert (response.status_code, response.json()) == (200, {"success": True})
+    assert response.headers.get_list("set-cookie") == CLEARED
+    assert await counts(adapter) == [1, 1, 0]
+    # A copy of the cookie does not work any more either.
+    client.cookies.update(cookies)
+    assert (await client.get("/me")).status_code == 401
+
+
+async def test_sign_out_ends_only_the_current_session(
+    adapter: Adapter, client: AsyncClient, ada: object
+) -> None:
+    await client.post(SIGN_IN, json=CREDENTIALS)
+    await client.post(SIGN_OUT, json={})
+
+    assert await adapter.count("session") == 1
+
+
+async def test_sign_out_when_signed_out(client: AsyncClient) -> None:
+    response = await client.post(SIGN_OUT)
+
+    assert (response.status_code, response.json()) == (200, {"success": True})
+
+
+async def test_sign_out_clears_the_cookie_when_the_database_fails(
+    adapter: Adapter,
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await client.post(SIGN_UP, json=ADA)
+
+    async def delete(*args: object) -> None:
+        raise RuntimeError("the database is down")
+
+    monkeypatch.setattr(adapter, "delete", delete)
+
+    response = await client.post(SIGN_OUT)
+
+    assert response.status_code == 200
+    assert response.headers.get_list("set-cookie") == CLEARED
+    assert "Could not delete the session" in caplog.messages
+
+
 async def test_custom_hasher_and_length(adapter: Adapter) -> None:
     class Plain:
         async def hash(self, password: str) -> str:
@@ -227,6 +407,9 @@ async def test_custom_hasher_and_length(adapter: Adapter) -> None:
     options = EmailPassword(min_password_length=1, hasher=Plain())
     async with make_client(make_app(adapter, options)) as client:
         await client.post(SIGN_UP, json=ADA | {"password": "x"})
+        assert (await client.post(SIGN_IN, json=CREDENTIALS)).status_code == 401
+        response = await client.post(SIGN_IN, json=CREDENTIALS | {"password": "x"})
+        assert response.status_code == 200
 
     [account] = await adapter.find_many("account")
     assert account["password"] == "plain:x"
@@ -261,7 +444,7 @@ async def test_split_cookie_headers_are_joined(client: AsyncClient) -> None:
 async def test_routes_are_documented(client: AsyncClient) -> None:
     paths = (await client.get("/openapi.json")).json()["paths"]
 
-    assert len([path for path in paths if path.startswith("/api/auth/")]) == 6
+    assert len([path for path in paths if path.startswith("/api/auth/")]) == 8
     content = paths[SIGN_UP]["post"]["requestBody"]["content"]
     schema = content["application/json"]["schema"]
     assert set(schema["properties"]) == {"name", "email", "password", "image", "rememberMe"}

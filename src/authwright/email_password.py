@@ -1,4 +1,4 @@
-"""Sign-up with an email address and a password."""
+"""Sign-up and sign-in with an email address and a password."""
 
 import logging
 import re
@@ -13,7 +13,8 @@ from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
 from authwright.models import Account, User
 from authwright.options import EmailPassword
-from authwright.sessions import create_session, set_session_cookies
+from authwright.redirects import check_callback_url, to_location_header
+from authwright.sessions import create_session, set_session_cookies, start_session
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +41,19 @@ class SignUpBody(BaseModel):
     remember_me: bool = True
 
 
-def _check_password_length(options: EmailPassword, password: str) -> None:
+def _length(password: str) -> int:
     # JavaScript counts UTF-16 units, so an emoji counts as two.
-    length = len(password.encode("utf-16-le")) // 2
-    if length < options.min_password_length:
+    return len(password.encode("utf-16-le")) // 2
+
+
+def _check_password_length(options: EmailPassword, password: str) -> None:
+    if _length(password) < options.min_password_length:
         raise APIError(400, "PASSWORD_TOO_SHORT", "Password too short")
-    if length > options.max_password_length:
+    _check_password_not_too_long(options, password)
+
+
+def _check_password_not_too_long(options: EmailPassword, password: str) -> None:
+    if _length(password) > options.max_password_length:
         raise APIError(400, "PASSWORD_TOO_LONG", "Password too long")
 
 
@@ -89,4 +97,65 @@ async def _sign_up(ctx: RequestContext) -> dict[str, object]:
     return {"token": session.token, "user": user}
 
 
-EMAIL_PASSWORD_ENDPOINTS = (Endpoint("POST", "/sign-up/email", _sign_up, SignUpBody),)
+class SignInBody(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel)
+
+    email: str
+    password: Annotated[str, Field(repr=False)]
+    remember_me: bool = True
+    callback_url: Annotated[str, Field(alias="callbackURL")] = ""
+
+
+async def _sign_in(ctx: RequestContext) -> dict[str, object]:
+    body = ctx.parse_body(SignInBody)
+    check_callback_url(body.callback_url)
+    options = ctx.auth.email_password
+    if options is None:
+        raise APIError(400, "EMAIL_PASSWORD_DISABLED", "Email and password is not enabled")
+    if not _EMAIL.fullmatch(body.email):
+        raise APIError(400, "INVALID_EMAIL", "Invalid email")
+    _check_password_not_too_long(options, body.password)
+
+    user = await _check_credentials(ctx, options, body.email.lower(), body.password)
+    if user is None:
+        # One answer for every reason, so it does not reveal whether the account exists.
+        raise APIError(401, "INVALID_EMAIL_OR_PASSWORD", "Invalid email or password")
+
+    session = await start_session(ctx, user.id, remember=body.remember_me)
+    result: dict[str, object] = {"redirect": False, "token": session.token, "user": user}
+    if body.callback_url:
+        # The JavaScript client goes to this address.
+        result |= {"redirect": True, "url": body.callback_url}
+        ctx.response_headers.append(("location", to_location_header(body.callback_url)))
+    return result
+
+
+async def _check_credentials(
+    ctx: RequestContext, options: EmailPassword, email: str, password: str
+) -> User | None:
+    user = await ctx.auth.adapter.find_one("user", [Where("email", email)])
+    stored_hash = None
+    if user is not None:
+        user_id = str(user["id"])
+        account = await ctx.auth.adapter.find_one(
+            "account",
+            [
+                Where("user_id", user_id),
+                Where("provider_id", "credential"),
+                Where("account_id", user_id),
+            ],
+        )
+        stored_hash = account["password"] if account is not None else None
+    if user is None or not stored_hash:
+        # Take as long as a real check, so timing does not reveal it either.
+        await options.hasher.hash(password)
+        return None
+    if not await options.hasher.verify(password, str(stored_hash)):
+        return None
+    return User.model_validate(user)
+
+
+EMAIL_PASSWORD_ENDPOINTS = (
+    Endpoint("POST", "/sign-up/email", _sign_up, SignUpBody),
+    Endpoint("POST", "/sign-in/email", _sign_in, SignInBody),
+)

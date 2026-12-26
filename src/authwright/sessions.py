@@ -179,7 +179,20 @@ async def _revoke_other_sessions(ctx: RequestContext) -> dict[str, bool]:
     return {"status": True}
 
 
+async def _sign_out(ctx: RequestContext) -> dict[str, bool]:
+    token = ctx.signed_cookie(ctx.auth.cookies.session_token)
+    if token is not None:
+        try:
+            await ctx.auth.adapter.delete("session", [Where("token", token)])
+        except Exception:
+            # Still clear the cookies, so that the next person at this browser is signed out.
+            logger.exception("Could not delete the session")
+    clear_session_cookies(ctx)
+    return {"success": True}
+
+
 SESSION_ENDPOINTS = (
+    Endpoint("POST", "/sign-out", _sign_out),
     Endpoint("GET", "/get-session", _get_session),
     Endpoint("GET", "/list-sessions", _list_sessions),
     Endpoint("POST", "/revoke-session", _revoke_session, RevokeSessionBody),
