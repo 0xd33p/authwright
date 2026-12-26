@@ -1,6 +1,6 @@
 # authwright v0.1 design
 
-**Status:** Proposed. Nothing described here is implemented yet.
+**Status:** Accepted. The models and database adapters are implemented. The rest is planned.
 
 This document fixes the public API, the compatibility target and the internal boundaries for v0.1. The upstream reference is better-auth 1.7.32 at commit [`7c1e9f9`](https://github.com/better-auth/better-auth/tree/7c1e9f9e669d0637004d2711d5866a10ab3d9916).
 
@@ -37,7 +37,7 @@ class Account(AccountMixin, Base): ...
 class Verification(VerificationMixin, Base): ...
 ```
 
-The models belong to the application's own metadata, so Alembic autogeneration and foreign keys to `user.id` work as usual.
+The models belong to the application's own metadata, so Alembic autogeneration and foreign keys to `user.id` work as usual. See [Using SQLAlchemy](sqlalchemy.md).
 
 ### Configuration
 
