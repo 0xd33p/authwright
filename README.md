@@ -7,6 +7,33 @@ Authentication for Python, ported from [better-auth](https://github.com/better-a
 
 authwright is an unofficial project. It is not affiliated with or endorsed by the better-auth team.
 
+## Getting started
+
+authwright is not on PyPI yet. To try it, run the [example application](examples/fastapi-app/README.md), or install it in your own project from GitHub:
+
+```bash
+pip install "authwright[fastapi,sqlalchemy] @ git+https://github.com/0xd33p/authwright"
+```
+
+Add your SQLAlchemy models as described in [Using SQLAlchemy](docs/sqlalchemy.md), then mount the routes and protect your own:
+
+```python
+auth = FastAPIAuth(
+    Auth(
+        secret=os.environ["AUTHWRIGHT_SECRET"],
+        base_url="http://localhost:8000",
+        adapter=adapter,
+        email_password=EmailPassword(),
+    )
+)
+app.include_router(auth.router)
+
+
+@app.get("/me")
+async def me(current: Annotated[AuthSession, Depends(auth.require_session)]) -> User:
+    return current.user
+```
+
 ## Goals
 
 - Match better-auth's routes, JSON responses, cookies and database fields.
