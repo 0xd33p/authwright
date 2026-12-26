@@ -19,7 +19,7 @@ authwright needs Python 3.11 or later. Install the first alpha from PyPI:
 pip install "authwright[fastapi,sqlalchemy]==0.1.0a1"
 ```
 
-To install the newest unreleased code, or before `0.1.0a1` is on PyPI, use GitHub:
+To install the newest unreleased code, use GitHub:
 
 ```bash
 pip install "authwright[fastapi,sqlalchemy] @ git+https://github.com/0xd33p/authwright"

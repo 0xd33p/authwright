@@ -2,7 +2,7 @@
 
 Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
 
-## 0.1.0a1 (unreleased)
+## 0.1.0a1 (2026-12-26)
 
 The first alpha. It follows better-auth 1.7.32. **Do not use it in production yet.**
 
