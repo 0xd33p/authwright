@@ -10,7 +10,7 @@ from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings
 from authwright.email_password import EMAIL_PASSWORD_ENDPOINTS
 from authwright.email_verification import EMAIL_VERIFICATION_ENDPOINTS
-from authwright.endpoints import AuthContext, Redirect, RequestContext
+from authwright.endpoints import AuthContext, Endpoint, Redirect, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import AuthSession
 from authwright.options import (
@@ -20,6 +20,7 @@ from authwright.options import (
     SessionOptions,
 )
 from authwright.origins import SAFE_METHODS, TrustedOrigins
+from authwright.password_reset import PASSWORD_RESET_ENDPOINTS
 from authwright.rate_limit import RateLimiter
 from authwright.redirects import to_location_header
 from authwright.sessions import SESSION_ENDPOINTS, read_session
@@ -82,19 +83,18 @@ class Auth:
             *SESSION_ENDPOINTS,
             *EMAIL_PASSWORD_ENDPOINTS,
             *EMAIL_VERIFICATION_ENDPOINTS,
+            *PASSWORD_RESET_ENDPOINTS,
         )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 
     async def handle(self, request: AuthRequest) -> AuthResponse:
         """Answer a request to one of the authentication routes."""
-        endpoint = None
-        if request.path.startswith(f"{self.base_path}/"):
-            path = request.path.removeprefix(self.base_path)
-            endpoint = self.endpoints.get((request.method, path))
-        if endpoint is None:
+        found = self._find_endpoint(request)
+        if found is None:
             return AuthResponse(404)
+        endpoint, path_params = found
 
-        ctx = RequestContext(self.context, request)
+        ctx = RequestContext(self.context, request, path_params)
         origins = self.context.origins
         try:
             retry_after = await self._rate_limiter.check(endpoint.path, request.client_ip)
@@ -127,6 +127,17 @@ class Auth:
             return AuthResponse(500)
         headers = [*ctx.response_headers, ("content-type", "application/json")]
         return AuthResponse(status, headers, body, tuple(ctx.background))
+
+    def _find_endpoint(self, request: AuthRequest) -> tuple[Endpoint, dict[str, str]] | None:
+        if not request.path.startswith(f"{self.base_path}/"):
+            return None
+        path = request.path.removeprefix(self.base_path)
+        for endpoint in self.endpoints.values():
+            if endpoint.method == request.method:
+                params = endpoint.match(path)
+                if params is not None:
+                    return endpoint, params
+        return None
 
     def check_origin(self, request: AuthRequest) -> None:
         """Protect the application's own routes from cross-site requests.

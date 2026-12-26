@@ -35,7 +35,7 @@ def _length(password: str) -> int:
     return len(password.encode("utf-16-le")) // 2
 
 
-def _check_password_length(options: EmailPassword, password: str) -> None:
+def check_password_length(options: EmailPassword, password: str) -> None:
     if _length(password) < options.min_password_length:
         raise APIError(400, "PASSWORD_TOO_SHORT", "Password too short")
     _check_password_not_too_long(options, password)
@@ -61,7 +61,7 @@ async def _sign_up(ctx: RequestContext) -> dict[str, object]:
         raise APIError(
             400, "EMAIL_PASSWORD_SIGN_UP_DISABLED", "Email and password sign up is not enabled"
         )
-    _check_password_length(options, body.password)
+    check_password_length(options, body.password)
 
     user = User(name=body.name, email=body.email, image=body.image or None)
     existing = await ctx.auth.adapter.find_one("user", [Where("email", user.email)])

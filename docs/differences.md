@@ -24,6 +24,9 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Verification token without an expiry | Accepted | Refused | Every token authwright or better-auth issues expires |
 | Email change tokens | `/verify-email` changes the address | Refused | Changing the address is not implemented yet |
 | Verification hooks and options | Also `beforeEmailVerification` and `autoSignIn: false` | Not available | Not implemented yet |
+| Reset link without `callbackURL` | Redirects to an error page under the API | 400 `VALIDATION_ERROR` | authwright has no pages of its own |
+| Reset token | Stored after the lookup, before the response | Stored after the response | Both answers to a request take as long |
+| Plain or hashed verification identifiers | Configurable | Plain | The option is not implemented yet |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

@@ -1,7 +1,7 @@
 """Checks for addresses that clients ask to be sent to."""
 
 import re
-from urllib.parse import quote
+from urllib.parse import quote, unquote_plus
 
 _CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _ENCODED_SEPARATOR = re.compile(r"%2f|%5c", re.IGNORECASE)
@@ -21,6 +21,17 @@ def add_query_parameter(url: str, name: str, value: str) -> str:
     address, hash_sign, fragment = url.partition("#")
     separator = "&" if "?" in address else "?"
     return f"{address}{separator}{quote(name)}={quote(value)}{hash_sign}{fragment}"
+
+
+def set_query_parameter(url: str, name: str, value: str) -> str:
+    """Like `add_query_parameter`, but replace parameters of the same name."""
+    address, hash_sign, fragment = url.partition("#")
+    path, _, query = address.partition("?")
+    kept = [
+        pair for pair in query.split("&") if pair and unquote_plus(pair.partition("=")[0]) != name
+    ]
+    rest = f"{path}?{'&'.join(kept)}" if kept else path
+    return add_query_parameter(f"{rest}{hash_sign}{fragment}", name, value)
 
 
 def to_location_header(url: str) -> str:

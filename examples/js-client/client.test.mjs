@@ -195,3 +195,28 @@ test("too many sign-ins are refused", async () => {
   assert.equal(error.status, 429);
   assert.equal(error.message, "Too many requests. Please try again later.");
 });
+
+test("a forgotten password can be reset", async () => {
+  const redirectTo = "/new-password";
+  assert.equal((await client.requestPasswordReset({ email: user.email, redirectTo })).error, null);
+  let link;
+  for (let attempt = 0; attempt < 100 && !link; attempt++) {
+    link = log.match(/Reset the password of ada@example\.com: (\S+)/)?.[1];
+    if (!link) await sleep(20);
+  }
+  assert.ok(link, log);
+
+  // The link leads to the application's page, which gets the token.
+  const opened = await fetch(link, { redirect: "manual" });
+  const token = new URL(opened.headers.get("location"), baseURL).searchParams.get("token");
+  const newPassword = "a-new-password";
+  assert.equal((await client.resetPassword({ newPassword, token })).error, null);
+  assert.equal((await client.resetPassword({ newPassword, token })).error.code, "INVALID_TOKEN");
+
+  // Another address, because the test above used up the sign-ins of this one.
+  const fetchOptions = { headers: { "x-forwarded-for": "203.0.113.9" } };
+  const old = await client.signIn.email({ email: user.email, password: user.password, fetchOptions });
+  assert.equal(old.error.code, "INVALID_EMAIL_OR_PASSWORD");
+  const fresh = await client.signIn.email({ email: user.email, password: newPassword, fetchOptions });
+  assert.equal(fresh.error, null);
+});

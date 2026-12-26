@@ -1,6 +1,6 @@
 """Building blocks for endpoints. They may change until plugins are supported."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TypeVar
@@ -42,7 +42,10 @@ class Redirect:
 class RequestContext:
     """One request and the headers collected for its response."""
 
-    def __init__(self, auth: AuthContext, request: AuthRequest) -> None:
+    def __init__(
+        self, auth: AuthContext, request: AuthRequest, path_params: Mapping[str, str] | None = None
+    ) -> None:
+        self.path_params = path_params or {}
         self.auth = auth
         self.request = request
         self.response_headers: list[tuple[str, str]] = []
@@ -100,10 +103,23 @@ class RequestContext:
 class Endpoint:
     method: str
     path: str
-    """The path after the base path, such as `/get-session`."""
+    """The path after the base path, such as `/get-session`. `{name}` matches one part."""
     handler: Callable[[RequestContext], Awaitable[object]] = field(repr=False)
     """Returns the value to send as JSON."""
     body: type[BaseModel] | None = None
     """Describes the body in the API documentation. The handler validates it."""
     signs_in: bool = False
     """Whether it can sign a browser in, which needs a stricter origin check."""
+
+    def match(self, path: str) -> dict[str, str] | None:
+        """Return the parameters in `path`, or `None` if it is not for this endpoint."""
+        expected, parts = self.path.split("/"), path.split("/")
+        if len(expected) != len(parts):
+            return None
+        params: dict[str, str] = {}
+        for wanted, part in zip(expected, parts, strict=True):
+            if wanted.startswith("{") and part:
+                params[wanted[1:-1]] = part
+            elif wanted != part:
+                return None
+        return params

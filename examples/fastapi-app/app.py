@@ -13,7 +13,15 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from authwright import Auth, AuthSession, EmailPassword, EmailVerification, User, VerificationEmail
+from authwright import (
+    Auth,
+    AuthSession,
+    EmailPassword,
+    EmailVerification,
+    PasswordResetEmail,
+    User,
+    VerificationEmail,
+)
 from authwright.fastapi import FastAPIAuth
 from authwright.sqlalchemy import (
     AccountMixin,
@@ -55,6 +63,10 @@ async def send_verification_email(message: VerificationEmail) -> None:
     print(f"Verify {message.user.email}: {message.url}", flush=True)
 
 
+async def send_reset_password(message: PasswordResetEmail) -> None:
+    print(f"Reset the password of {message.user.email}: {message.url}", flush=True)
+
+
 auth = FastAPIAuth(
     Auth(
         # Never write the secret in code. A missing variable stops the application.
@@ -67,7 +79,9 @@ auth = FastAPIAuth(
             account=AccountTable,
             verification=VerificationTable,
         ),
-        email_password=EmailPassword(),
+        email_password=EmailPassword(
+            send_reset_password=send_reset_password, revoke_sessions_on_password_reset=True
+        ),
         email_verification=EmailVerification(
             send_verification_email=send_verification_email, send_on_sign_up=True
         ),
