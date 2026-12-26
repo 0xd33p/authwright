@@ -1,6 +1,6 @@
 # Sign-in with Google
 
-Google is the first social provider. It is in the code on `main`, not yet in a release.
+Google is the first social provider. It is tested against a stand-in for Google, **not yet against real Google**.
 
 ## Set up
 

@@ -2,7 +2,7 @@
 
 Scripts, command-line tools and MCP clients cannot keep a session cookie. A signed-in user creates a key for them, and they send it with each request.
 
-The routes, fields and hashing follow the [API key plugin of better-auth](https://www.better-auth.com/docs/plugins/api-key). API keys are not yet released.
+The routes, fields and hashing follow the [API key plugin of better-auth](https://www.better-auth.com/docs/plugins/api-key).
 
 ## Turn them on
 
