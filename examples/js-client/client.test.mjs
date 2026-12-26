@@ -262,3 +262,12 @@ test("the profile and the email address can be changed", async () => {
   assert.equal(opened.headers.get("location"), "/done");
   assert.equal((await client.getSession()).data.user.email, newEmail);
 });
+
+test("the account can be deleted", async () => {
+  const password = "a-third-password";
+  assert.equal((await client.deleteUser({ password: "wrong" })).error.code, "INVALID_PASSWORD");
+
+  assert.equal((await client.deleteUser({ password })).error, null);
+
+  assert.equal((await client.getSession()).data, null);
+});

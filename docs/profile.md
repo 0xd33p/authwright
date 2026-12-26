@@ -1,4 +1,4 @@
-# Profile and email address
+# Profile and account
 
 ## Name and picture
 
@@ -46,3 +46,31 @@ The address changes only when the link sent to the **new** address is opened.
 **Set `send_confirmation`.** Without it, whoever holds a session can move the account to their own address.
 
 The answer is the same when another account has the new address, and no email is sent.
+
+## Deleting an account
+
+Off by default. Turn it on, preferably with a confirmation by email:
+
+```python
+from authwright import AccountDeletionEmail, DeleteUser
+
+
+async def send_verification(message: AccountDeletionEmail) -> None:
+    await mailer.send(to=message.user.email, text=f"Delete your account: {message.url}")
+
+
+auth = Auth(..., delete_user=DeleteUser(send_verification=send_verification))
+```
+
+```js
+await client.deleteUser({ password, callbackURL: "/goodbye" });
+```
+
+| Setup | What `POST /delete-user` needs |
+| -- | -- |
+| With `send_verification` | A session. It sends a link, which works for one day, once, where the user is signed in |
+| Without it | The password, or a session younger than `SessionOptions.fresh_age` (1 day) |
+
+A password that is sent is always checked. **If `fresh_age` is zero, any session can delete the account without a password.**
+
+The user, their accounts, sessions and pending tokens are deleted in one transaction. Your own tables are yours to clean up: use `ON DELETE CASCADE` on their foreign keys, or `before_delete`. Raising `APIError` there refuses the deletion. It can run again if the user retries, so write it so that running twice is safe.

@@ -11,7 +11,13 @@ from pydantic_core import from_json
 from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings, parse_cookies
 from authwright.http import APIError, AuthRequest
-from authwright.options import ChangeEmail, EmailPassword, EmailVerification, SessionOptions
+from authwright.options import (
+    ChangeEmail,
+    DeleteUser,
+    EmailPassword,
+    EmailVerification,
+    SessionOptions,
+)
 from authwright.origins import TrustedOrigins
 
 _Body = TypeVar("_Body", bound=BaseModel)
@@ -27,6 +33,7 @@ class AuthContext:
     email_password: EmailPassword | None
     email_verification: EmailVerification | None
     change_email: ChangeEmail | None
+    delete_user: DeleteUser | None
     origins: TrustedOrigins
     secret: str = field(repr=False)
     url: str

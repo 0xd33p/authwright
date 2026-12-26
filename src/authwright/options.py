@@ -118,6 +118,33 @@ class ChangeEmail:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class AccountDeletionEmail:
+    """What to put in the email that confirms the deletion of an account."""
+
+    user: User
+    url: str = field(repr=False)
+    """The link to send. It deletes the account when opened where the user is signed in."""
+    token: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DeleteUser:
+    """Lets users delete their account."""
+
+    send_verification: Callable[[AccountDeletionEmail], Awaitable[None]] | None = None
+    """Delete only after the user follows an emailed link. Recommended."""
+    token_expires_in: timedelta = timedelta(days=1)
+    """How long that link works."""
+    before_delete: Callable[[User], Awaitable[None]] | None = None
+    """Called before the user is deleted. Raise `APIError` to refuse."""
+    after_delete: Callable[[User], Awaitable[None]] | None = None
+
+    def __post_init__(self) -> None:
+        if self.token_expires_in < timedelta(seconds=1):
+            raise ValueError("token_expires_in must be at least 1 second")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RateLimitRule:
     """Allows `max` requests from one client. The count starts over after `window` without one."""
 
