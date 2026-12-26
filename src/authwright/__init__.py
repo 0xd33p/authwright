@@ -1,4 +1,4 @@
-"""Unofficial Python port of better-auth."""
+"""Standalone auth package for FastAPI, modeled on better-auth (unofficial)."""
 
 from importlib.metadata import version
 

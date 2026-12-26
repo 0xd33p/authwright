@@ -1,15 +1,15 @@
 # authwright
 
-Authentication for Python, ported from [better-auth](https://github.com/better-auth/better-auth), with first-class FastAPI support.
+authwright is a standalone auth package for FastAPI: add it to your app instead of writing auth yourself.
+
+- **Built in:** email and password, sessions, email verification, password reset, account management, CSRF protection and rate limiting.
+- **Yours:** it runs inside your app and keeps users in your own database. No Node server or external auth service.
+- **Familiar:** modeled on [better-auth](https://github.com/better-auth/better-auth), so the official better-auth JavaScript client works with it.
 
 > [!WARNING]
-> authwright is in alpha. Do not use it in production yet. The API can change between releases.
+> Unofficial and in alpha. Social sign-in and plugins are not there yet. Do not use it in production yet, and expect the API to change between releases.
 
-**It has:** email and password sign-up, sign-in and sign-out, sessions, email verification, password reset and change, profile changes and account deletion, CSRF protection, rate limiting, FastAPI and SQLAlchemy support, and it works with the better-auth JavaScript client.
-
-**It does not have yet:** social sign-in (Google, GitHub) and plugins.
-
-authwright is an unofficial project. It is not affiliated with or endorsed by the better-auth team.
+authwright is not affiliated with or endorsed by the better-auth team.
 
 ## Getting started
 
