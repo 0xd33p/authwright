@@ -195,6 +195,8 @@ def test_the_examples_run(page: Path, tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setenv("AUTHWRIGHT_SECRET", "a-secret-that-is-long-enough-for-tests")
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "client-id")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "client-secret")
+    monkeypatch.setenv("GITHUB_CLIENT_ID", "client-id")
+    monkeypatch.setenv("GITHUB_CLIENT_SECRET", "client-secret")
     entered: set[tuple[str, int]] = set()
 
     def note(frame: FrameType, event: str, arg: object) -> None:
