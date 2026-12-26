@@ -57,6 +57,7 @@ class CookieSettings:
         self.session_token = f"{name_prefix}.session_token"
         self.dont_remember = f"{name_prefix}.dont_remember"
         self.state = f"{name_prefix}.state"
+        self.known_device = f"{name_prefix}.known_device"
 
     def read_signed(self, cookies: dict[str, str], name: str) -> str | None:
         signed = cookies.get(name)

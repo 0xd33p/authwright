@@ -5,6 +5,7 @@ from typing import Annotated, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from authwright.account_limits import may_email
 from authwright.adapter import Where
 from authwright.email_change_links import create_email_change_link
 from authwright.email_verification import (
@@ -84,6 +85,8 @@ async def _change_email(ctx: RequestContext) -> dict[str, bool]:
                     link_id=link_id,
                 )
                 url = verification_link(ctx, token, body.callback_url)
+                if not await may_email(ctx, "confirm-change", user.email):
+                    return
                 await send(
                     ChangeEmailConfirmation(user=user, new_email=new_email, url=url, token=token)
                 )
