@@ -1,4 +1,4 @@
-"""The example application with a stand-in for Google, for the client test only.
+"""The example application with stand-ins for Google and GitHub, for the client test only.
 
 A test cannot sign in to the real Google. Here the "code" that Google would give the browser
 is written by the test itself, so never run this anywhere else.
@@ -19,6 +19,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
+import authwright.github
 import authwright.google
 
 _CLIENT_ID = "test-client-id"
@@ -55,6 +56,28 @@ def _google(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"access_token": "test", "id_token": id_token})
 
 
+def _github(request: httpx.Request) -> httpx.Response:
+    if request.url.path == "/login/oauth/access_token":
+        form = {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
+        code = json.loads(_decode(form["code"]))
+        digest = hashlib.sha256(form["code_verifier"].encode()).digest()
+        if base64.urlsafe_b64encode(digest).rstrip(b"=").decode() != code["challenge"]:
+            return httpx.Response(200, json={"error": "bad_verification_code"})
+        return httpx.Response(200, json={"access_token": form["code"], "scope": "user:email"})
+    code = json.loads(_decode(request.headers["authorization"].removeprefix("Bearer ")))
+    if request.url.path == "/user/emails":
+        return httpx.Response(
+            200, json=[{"email": code["email"], "primary": True, "verified": True}]
+        )
+    return httpx.Response(200, json={"id": int(code["sub"]), "login": "linus", "name": None})
+
+
+os.environ["GITHUB_CLIENT_ID"] = _CLIENT_ID
+os.environ["GITHUB_CLIENT_SECRET"] = "test-client-secret"  # noqa: S105
+authwright.github.GitHub = partial(
+    authwright.github.GitHub,
+    http_client=httpx.AsyncClient(transport=httpx.MockTransport(_github)),
+)
 os.environ["GOOGLE_CLIENT_ID"] = _CLIENT_ID
 os.environ["GOOGLE_CLIENT_SECRET"] = "test-client-secret"  # noqa: S105
 authwright.google.Google = partial(

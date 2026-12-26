@@ -318,6 +318,23 @@ test("a user signs up and signs in with Google", async () => {
   assert.equal(userIds[0], userIds[1]);
 });
 
+test("a user signs in with GitHub", async () => {
+  const google = new Map(cookies);
+  cookies.clear();
+  const { data, error } = await client.signIn.social({ provider: "github", callbackURL: "/home" });
+  assert.equal(error, null);
+  assert.ok(data.url.startsWith("https://github.com/login/oauth/authorize?"));
+
+  const back = await approveAtGoogle(data.url, { sub: "42", email: "linus@example.com" });
+  assert.equal(back.headers.get("location"), "/home");
+  const session = (await client.getSession()).data;
+  assert.equal(session.user.email, "linus@example.com");
+  assert.equal(session.user.name, "linus");
+
+  cookies.clear();
+  for (const [name, value] of google) cookies.set(name, value);
+});
+
 test("a user creates, uses and deletes an API key", async () => {
   // The Google user from the test above is still signed in.
   const { data: created, error } = await client.apiKey.create({ name: "CI" });

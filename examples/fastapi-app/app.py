@@ -29,6 +29,7 @@ from authwright import (
     VerificationEmail,
 )
 from authwright.fastapi import FastAPIAuth
+from authwright.github import GitHub
 from authwright.google import Google
 from authwright.sqlalchemy import (
     AccountMixin,
@@ -78,13 +79,20 @@ async def send_reset_password(message: PasswordResetEmail) -> None:
     print(f"Reset the password of {message.user.email}: {message.url}", flush=True)
 
 
-# Google sign-in is on when the OAuth client is configured.
+# Each social sign-in is on when its OAuth client is configured.
 social_providers: list[SocialProvider] = []
 if os.environ.get("GOOGLE_CLIENT_ID"):
     social_providers.append(
         Google(
             client_id=os.environ["GOOGLE_CLIENT_ID"],
             client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
+        )
+    )
+if os.environ.get("GITHUB_CLIENT_ID"):
+    social_providers.append(
+        GitHub(
+            client_id=os.environ["GITHUB_CLIENT_ID"],
+            client_secret=os.environ["GITHUB_CLIENT_SECRET"],
         )
     )
 
