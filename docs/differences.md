@@ -41,7 +41,9 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | NUL character in input | Depends on the database | 400 `BAD_REQUEST`. It is removed from the stored user agent | PostgreSQL cannot store it, so it caused a server error |
 | Links of `POST /change-email` | Signed token | Signed token and a record on the server. Works once, and ends on password reset or change, session revocation and account deletion | A pending change can be ended early. A link made by better-auth is refused |
 | Social sign-up with an address the provider has not verified | Creates an unverified user | `email_not_verified` | Such a user would block, or later share, the account of the owner |
-| Social providers | Many, and generic OAuth | Google | The others are not implemented yet |
+| Social providers | Many, and generic OAuth | Google and GitHub | The others are not implemented yet |
+| GitHub address | The public address of the profile, else the primary one | The primary one of the email list | Only the list says whether an address is verified |
+| GitHub email list cannot be read | Goes on with the profile | Refuses the sign-in | Nothing would say the address is verified |
 | `/sign-in/social` with `idToken` | Signs in | 404 `ID_TOKEN_NOT_SUPPORTED` | Not implemented yet |
 | Account linking options | Trusted providers, different emails, turning linking off | Linked when both sides verified the same address | The options are not implemented yet |
 | Where a social sign-in fails without `errorCallbackURL` | An error page under the API | `/` with `?error=` | authwright has no pages of its own |

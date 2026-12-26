@@ -2,8 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from urllib.parse import urlencode
@@ -12,6 +11,7 @@ import httpx
 import jwt
 from jwt.algorithms import has_crypto
 
+from authwright._oauth_http import fetch_json, open_client, text
 from authwright.social import OAuthProfile, OAuthTokens, ProviderError
 
 if not has_crypto:
@@ -24,7 +24,6 @@ _ISSUERS = ["https://accounts.google.com", "accounts.google.com"]
 _MAX_TOKEN_AGE = timedelta(hours=1)
 _CLOCK_SKEW = timedelta(seconds=30)
 _KEYS_LIFETIME = 3600.0
-_TIMEOUT = 10.0
 
 
 class Google:
@@ -97,7 +96,7 @@ class Google:
     async def exchange_code(
         self, *, code: str, code_verifier: str, nonce: str, redirect_uri: str
     ) -> tuple[OAuthTokens, OAuthProfile]:
-        async with self._client() as client:
+        async with open_client(self._http_client) as client:
             answer = await _fetch_json(
                 client,
                 "POST",
@@ -118,8 +117,8 @@ class Google:
 
         expires_in = answer.get("expires_in")
         tokens = OAuthTokens(
-            access_token=_text(answer.get("access_token")),
-            refresh_token=_text(answer.get("refresh_token")),
+            access_token=text(answer.get("access_token")),
+            refresh_token=text(answer.get("refresh_token")),
             id_token=id_token,
             access_token_expires_at=(
                 datetime.now(UTC) + timedelta(seconds=expires_in)
@@ -171,7 +170,7 @@ class Google:
             domain = claims.get("hd")
             if not domain or self._hosted_domain not in ("*", domain):
                 raise ProviderError("The account is not in the allowed domain")
-        account_id, email = _text(claims.get("sub")), _text(claims.get("email"))
+        account_id, email = text(claims.get("sub")), text(claims.get("email"))
         if not account_id or not email:
             raise ProviderError("The ID token has no subject or email")
         verified = claims.get("email_verified")
@@ -179,34 +178,15 @@ class Google:
             account_id=account_id,
             email=email,
             email_verified=verified is True or verified == "true",
-            name=_text(claims.get("name")) or "",
-            image=_text(claims.get("picture")),
+            name=text(claims.get("name")) or "",
+            image=text(claims.get("picture")),
         )
-
-    @asynccontextmanager
-    async def _client(self) -> AsyncGenerator[httpx.AsyncClient]:
-        if self._http_client is not None:
-            yield self._http_client
-            return
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            yield client
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
 
 
 async def _fetch_json(
     client: httpx.AsyncClient, method: str, url: str, data: dict[str, str] | None = None
 ) -> dict[str, Any]:
-    try:
-        response = await client.request(method, url, data=data, follow_redirects=False)
-        if response.status_code != 200:
-            # The body is not logged, as it can echo the request.
-            raise ProviderError(f"Google answered {response.status_code}")
-        answer = response.json()
-    except (httpx.HTTPError, ValueError) as error:
-        raise ProviderError(f"Could not reach Google: {type(error).__name__}") from None
+    answer = await fetch_json(client, "Google", method, url, data=data)
     if not isinstance(answer, dict):
         raise ProviderError("Google sent an unexpected answer")
     return cast("dict[str, Any]", answer)

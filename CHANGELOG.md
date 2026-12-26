@@ -2,6 +2,12 @@
 
 Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
 
+## Unreleased
+
+### Added
+
+- Sign-in with GitHub: `authwright[github]`, see [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md). It has not been tried against real GitHub
+
 ## 0.1.0a3 (2026-12-26)
 
 Roles and bans, limits per account, and `__Host-` cookies. **Sign-in with Google has still not been tried against real Google. Do not use this alpha in production yet.**
