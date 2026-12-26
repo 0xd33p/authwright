@@ -78,7 +78,7 @@ def _is_expired(session: Session) -> bool:
     return session.expires_at <= datetime.now(UTC)
 
 
-async def _require_session(ctx: RequestContext) -> AuthSession:
+async def require_session(ctx: RequestContext) -> AuthSession:
     current = await read_session(ctx)
     if current is None:
         raise APIError(401, "UNAUTHORIZED", "Unauthorized")
@@ -134,7 +134,7 @@ async def _get_and_extend_session(ctx: RequestContext) -> AuthSession | None:
 
 
 async def _list_sessions(ctx: RequestContext) -> list[Session]:
-    current = await _require_session(ctx)
+    current = await require_session(ctx)
     now = datetime.now(UTC)
     fresh_age = ctx.auth.session.fresh_age
     if fresh_age and now - current.session.created_at >= fresh_age:
@@ -153,7 +153,7 @@ class RevokeSessionBody(BaseModel):
 
 async def _revoke_session(ctx: RequestContext) -> dict[str, bool]:
     token = ctx.parse_body(RevokeSessionBody).token
-    current = await _require_session(ctx)
+    current = await require_session(ctx)
     # The answer is the same when nothing matches, so it does not reveal that a token exists.
     await ctx.auth.adapter.delete(
         "session", [Where("token", token), Where("user_id", current.user.id)]
@@ -164,14 +164,14 @@ async def _revoke_session(ctx: RequestContext) -> dict[str, bool]:
 
 
 async def _revoke_sessions(ctx: RequestContext) -> dict[str, bool]:
-    current = await _require_session(ctx)
+    current = await require_session(ctx)
     await ctx.auth.adapter.delete_many("session", [Where("user_id", current.user.id)])
     clear_session_cookies(ctx)
     return {"status": True}
 
 
 async def _revoke_other_sessions(ctx: RequestContext) -> dict[str, bool]:
-    current = await _require_session(ctx)
+    current = await require_session(ctx)
     await ctx.auth.adapter.delete_many(
         "session",
         [Where("user_id", current.user.id), Where("token", current.session.token, "ne")],

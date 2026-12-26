@@ -1,4 +1,4 @@
-# Password reset
+# Forgotten and changed passwords
 
 A user who forgot their password gets a link by email and sets a new one. authwright does not send email: your application provides the function that does.
 
@@ -59,3 +59,18 @@ The first call answers the same whether or not the account exists. A token works
 * The token is part of the link, so it can appear in the access logs of your server and proxy.
 * Set `Referrer-Policy: no-referrer` on the page that receives the token, so that it does not leak to other sites.
 * A reset does not verify the email address.
+
+## Changing a known password
+
+A signed-in user does not need email:
+
+| Route | Purpose |
+| -- | -- |
+| `POST /change-password` with `currentPassword`, `newPassword` and optional `revokeOtherSessions` | Set a new password |
+| `POST /verify-password` with `password` | Confirm the current one, for example before a sensitive action |
+
+With `revokeOtherSessions: true`, every other device is signed out, this one gets a new session, and the response has its `token`.
+
+```js
+await client.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
+```
