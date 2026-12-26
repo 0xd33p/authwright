@@ -1,0 +1,86 @@
+"""Building blocks for endpoints. They may change until plugins are supported."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+from pydantic_core import from_json
+
+from authwright.adapter import Adapter
+from authwright.cookies import CookieSettings, parse_cookies
+from authwright.http import APIError, AuthRequest
+from authwright.options import SessionOptions
+
+_Body = TypeVar("_Body", bound=BaseModel)
+
+
+@dataclass(frozen=True, slots=True)
+class AuthContext:
+    """What every endpoint shares."""
+
+    adapter: Adapter
+    cookies: CookieSettings
+    session: SessionOptions
+
+
+class RequestContext:
+    """One request and the headers collected for its response."""
+
+    def __init__(self, auth: AuthContext, request: AuthRequest) -> None:
+        self.auth = auth
+        self.request = request
+        self.response_headers: list[tuple[str, str]] = []
+        self._cookies = parse_cookies(request.headers.get("cookie", ""))
+
+    def signed_cookie(self, name: str) -> str | None:
+        return self.auth.cookies.read_signed(self._cookies, name)
+
+    def set_signed_cookie(self, name: str, value: str, *, max_age: timedelta | None) -> None:
+        self._set_cookie(self.auth.cookies.set_signed(name, value, max_age=max_age))
+
+    def expire_cookie(self, name: str) -> None:
+        self._set_cookie(self.auth.cookies.expire(name))
+
+    def _set_cookie(self, header: str) -> None:
+        self.response_headers.append(("set-cookie", header))
+
+    def json(self) -> object:
+        """Return the decoded body, or `None` if there is none."""
+        if not self.request.body:
+            return None
+        content_type = self.request.headers.get("content-type", "")
+        # Browsers send HTML forms to other sites without asking, but not JSON.
+        if content_type.partition(";")[0].strip().lower() != "application/json":
+            raise APIError(
+                415, "UNSUPPORTED_MEDIA_TYPE", "The Content-Type must be application/json"
+            )
+        try:
+            # Unlike the json module, this rejects lone surrogates, which databases cannot store.
+            return from_json(self.request.body, allow_inf_nan=False)
+        except ValueError:
+            raise APIError(400, "BAD_REQUEST", "Invalid JSON in request body") from None
+
+    def parse_body(self, model: type[_Body]) -> _Body:
+        body = self.json()
+        if not isinstance(body, dict):
+            raise APIError(400, "VALIDATION_ERROR", "[body] Input should be an object")
+        try:
+            return model.model_validate(body, strict=True)
+        except ValidationError as error:
+            # Only the location and the reason: the input can be a password.
+            problems = [
+                f"[{'.'.join(['body', *map(str, item['loc'])])}] {item['msg']}"
+                for item in error.errors(include_url=False, include_input=False)
+            ]
+            raise APIError(400, "VALIDATION_ERROR", "; ".join(problems)) from None
+
+
+@dataclass(frozen=True, slots=True)
+class Endpoint:
+    method: str
+    path: str
+    """The path after the base path, such as `/get-session`."""
+    handler: Callable[[RequestContext], Awaitable[object]] = field(repr=False)
+    """Returns the value to send as JSON."""
