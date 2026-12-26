@@ -12,13 +12,15 @@ from authwright.email_password import EMAIL_PASSWORD_ENDPOINTS
 from authwright.endpoints import AuthContext, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import AuthSession
-from authwright.options import EmailPassword, SessionOptions
+from authwright.options import EmailPassword, RateLimitOptions, SessionOptions
 from authwright.origins import SAFE_METHODS, TrustedOrigins
+from authwright.rate_limit import RateLimiter
 from authwright.sessions import SESSION_ENDPOINTS, read_session
 
 logger = logging.getLogger(__name__)
 
 _MIN_SECRET_LENGTH = 32
+_TOO_MANY_REQUESTS = to_json({"message": "Too many requests. Please try again later."})
 
 
 class Auth:
@@ -28,6 +30,7 @@ class Auth:
     Email and password sign-in is off unless `email_password` is set.
     `trusted_origins` lists other sites, such as a frontend, that may send requests and be
     redirected to. It accepts `*` and `?` wildcards. The origin of `base_url` is always trusted.
+    Requests to the authentication routes are rate limited unless `rate_limit` turns it off.
     """
 
     def __init__(
@@ -41,6 +44,7 @@ class Auth:
         email_password: EmailPassword | None = None,
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
+        rate_limit: RateLimitOptions | None = None,
     ) -> None:
         if len(secret) < _MIN_SECRET_LENGTH:
             raise ValueError(f"secret must have at least {_MIN_SECRET_LENGTH} characters")
@@ -53,6 +57,7 @@ class Auth:
             raise ValueError("base_path must start with a slash and not end with one")
 
         self.base_path = base_path
+        self._rate_limiter = RateLimiter(rate_limit or RateLimitOptions(), adapter)
         self.context = AuthContext(
             adapter=adapter,
             cookies=CookieSettings(
@@ -77,6 +82,13 @@ class Auth:
         ctx = RequestContext(self.context, request)
         origins = self.context.origins
         try:
+            retry_after = await self._rate_limiter.check(endpoint.path, request.client_ip)
+            if retry_after is not None:
+                headers = [
+                    ("content-type", "application/json"),
+                    ("x-retry-after", str(retry_after)),
+                ]
+                return AuthResponse(429, headers, _TOO_MANY_REQUESTS)
             # Where the request comes from is checked before anything in it is read.
             if endpoint.signs_in:
                 origins.check_sign_in_request(request)

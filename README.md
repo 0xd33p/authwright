@@ -3,7 +3,7 @@
 Authentication for Python, ported from [better-auth](https://github.com/better-auth/better-auth), with first-class FastAPI support.
 
 > [!WARNING]
-> authwright is in early development. Email and password sign-in works, but rate limiting is missing. Do not use it in production yet.
+> authwright is in early development. Email and password sign-in works, but email verification and password reset are missing. Do not use it in production yet. Behind a proxy, read [Rate limiting](docs/rate-limiting.md#behind-a-proxy).
 
 authwright is an unofficial project. It is not affiliated with or endorsed by the better-auth team.
 

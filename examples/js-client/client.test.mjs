@@ -153,16 +153,26 @@ test("sign-in restores access", async () => {
 test("sessions can be listed and revoked", async () => {
   cookies.clear(); // Another device signs in.
   await client.signIn.email({ email: user.email, password: user.password });
-  assert.equal((await client.listSessions()).data.length, 2);
+  const { data: current } = await client.getSession();
+  const { data: sessions } = await client.listSessions();
+  assert.equal(sessions.length, 2);
+
+  const other = sessions.find((session) => session.token !== current.session.token);
+  assert.equal((await client.revokeSession({ token: other.token })).error, null);
+  assert.equal((await client.listSessions()).data.length, 1);
 
   assert.equal((await client.revokeOtherSessions()).error, null);
-  const { data } = await client.listSessions();
-  assert.equal(data.length, 1);
-
-  assert.equal((await client.revokeSession({ token: data[0].token })).error, null);
-  assert.equal(await protectedStatus(), 401);
-
-  await client.signIn.email({ email: user.email, password: user.password });
   assert.equal((await client.revokeSessions()).error, null);
   assert.equal(await protectedStatus(), 401);
+});
+
+test("too many sign-ins are refused", async () => {
+  const credentials = { email: user.email, password: "wrong-password" };
+  let error;
+  for (let attempt = 0; attempt < 4 && error?.status !== 429; attempt++) {
+    ({ error } = await client.signIn.email(credentials));
+  }
+
+  assert.equal(error.status, 429);
+  assert.equal(error.message, "Too many requests. Please try again later.");
 });

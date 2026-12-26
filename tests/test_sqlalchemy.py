@@ -18,6 +18,7 @@ from authwright import Account, Session
 from authwright.adapter import Adapter, UniqueViolationError, Where
 from authwright.sqlalchemy import (
     AccountMixin,
+    RateLimitMixin,
     SessionMixin,
     SQLAlchemyAdapter,
     UserMixin,
@@ -42,6 +43,9 @@ class AccountModel(AccountMixin, Base): ...
 class VerificationModel(VerificationMixin, Base): ...
 
 
+class RateLimitModel(RateLimitMixin, Base): ...
+
+
 class CounterModel(Base):
     __tablename__ = "counter"
 
@@ -57,6 +61,7 @@ def build_adapter(engine: AsyncEngine) -> SQLAlchemyAdapter:
         session=SessionModel,
         account=AccountModel,
         verification=VerificationModel,
+        rate_limit=RateLimitModel,
         extra_models={"counter": CounterModel},
     )
 

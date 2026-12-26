@@ -21,8 +21,9 @@ _FIELDS: dict[str, frozenset[str]] = {
     "session": frozenset(Session.model_fields),
     "account": frozenset(Account.model_fields),
     "verification": frozenset(Verification.model_fields),
+    "rate_limit": frozenset({"id", "key", "count", "last_request"}),
 }
-_UNIQUE_FIELDS = {"user": ("id", "email"), "session": ("id", "token")}
+_UNIQUE_FIELDS = {"user": ("id", "email"), "session": ("id", "token"), "rate_limit": ("id", "key")}
 _COMPARE: dict[str, Callable[[Any, Any], bool]] = {
     "eq": operator.eq,
     "ne": operator.ne,
