@@ -11,6 +11,7 @@ import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { apiKeyClient } from "@better-auth/api-key/client";
 import { createAuthClient } from "better-auth/client";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -75,7 +76,11 @@ before(async () => {
   );
   server.stdout.on("data", (chunk) => (log += chunk));
   server.stderr.on("data", (chunk) => (log += chunk));
-  client = createAuthClient({ baseURL, fetchOptions: { customFetchImpl: browserFetch } });
+  client = createAuthClient({
+    baseURL,
+    fetchOptions: { customFetchImpl: browserFetch },
+    plugins: [apiKeyClient()],
+  });
 
   for (let attempt = 0; attempt < 300 && server.exitCode === null; attempt++) {
     try {
@@ -310,4 +315,32 @@ test("a user signs up and signs in with Google", async () => {
     userIds.push(session.user.id);
   }
   assert.equal(userIds[0], userIds[1]);
+});
+
+test("a user creates, uses and deletes an API key", async () => {
+  // The Google user from the test above is still signed in.
+  const { data: created, error } = await client.apiKey.create({ name: "CI" });
+  assert.equal(error, null);
+  assert.ok(created.key.startsWith("example_"));
+  assert.ok(created.createdAt instanceof Date);
+
+  // A program sends the key, with no cookie.
+  const call = () =>
+    fetch(`${baseURL}/api/v1/me`, { headers: { authorization: `Bearer ${created.key}` } });
+  const answer = await call();
+  assert.equal(answer.status, 200);
+  assert.equal((await answer.json()).email, "grace@example.com");
+
+  const { data: list } = await client.apiKey.list();
+  assert.equal(list.total, 1);
+  assert.equal(list.apiKeys[0].name, "CI");
+  assert.equal(list.apiKeys[0].key, undefined);
+  assert.ok(list.apiKeys[0].lastRequest);
+  const { data: one } = await client.apiKey.get({ query: { id: created.id } });
+  assert.equal(one.start, created.key.slice(0, 6));
+
+  const renamed = await client.apiKey.update({ keyId: created.id, name: "deploy" });
+  assert.equal(renamed.data.name, "deploy");
+  assert.equal((await client.apiKey.delete({ keyId: created.id })).data.success, true);
+  assert.equal((await call()).status, 401);
 });

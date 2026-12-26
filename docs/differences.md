@@ -47,6 +47,12 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Where a social sign-in fails without `errorCallbackURL` | An error page under the API | `/` with `?error=` | authwright has no pages of its own |
 | Error from the provider | Code and description are passed on | Only the code, if it looks like one | Anyone can write the address of the callback |
 | `state` | Also in an encrypted cookie instead of the database | In the database, with a signed cookie | The other option is not implemented |
+| API keys | A plugin with an `apikey` table | Built in, turned on with `ApiKeys`, with an `api_key` table | There is no plugin system yet, and snake_case like the other tables |
+| API key header | `x-api-key` | `Authorization: Bearer` too | Most API clients send it this way |
+| API key as a session | Possible with `enableSessionForAPIKeys` | Never | A key must not manage the account |
+| Changing keys | `/api-key/update` needs only a session | Turning a key on or changing its expiry needs a fresh session | It gives access, like creating a key |
+| Expired API keys | Deleted when used or listed | Kept until the user deletes them | The user can see why a client stopped working |
+| API key options | Also metadata, permissions, refills, usage counts, several configurations, organizations, secondary storage, a server `verify` route | Not available. `verify_api_key` is a method on `Auth` | Not implemented yet |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

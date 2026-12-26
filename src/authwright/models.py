@@ -112,3 +112,40 @@ class Verification(_CoreModel):
     identifier: str = Field(repr=False)
     value: str = Field(repr=False)
     expires_at: UTCDatetime
+
+
+class ApiKey(_CoreModel):
+    """A key that a script or another program uses instead of signing in."""
+
+    config_id: str = "default"
+    name: str | None = None
+    start: str | None = None
+    """The first characters of the key, to tell keys apart."""
+    reference_id: str
+    """The ID of the user who owns the key."""
+    prefix: str | None = None
+    key: str = Field(exclude=True, repr=False)
+    """The hash of the key, never the key itself."""
+    enabled: bool = True
+    expires_at: UTCDatetime | None = None
+    last_request: UTCDatetime | None = None
+    request_count: int = 0
+    rate_limit_enabled: bool = True
+    rate_limit_time_window: int | None = None
+    """In milliseconds."""
+    rate_limit_max: int | None = None
+
+    def to_response(self) -> dict[str, object]:
+        """Return the fields that better-auth sends. Those not supported are `null`."""
+        unsupported = ("remaining", "refillInterval", "refillAmount", "lastRefillAt")
+        data: dict[str, object] = self.model_dump(mode="json", by_alias=True)
+        return data | dict.fromkeys((*unsupported, "metadata", "permissions"))
+
+
+class ApiKeyUser(BaseModel):
+    """A valid API key and the user it belongs to."""
+
+    model_config = ConfigDict(frozen=True)
+
+    api_key: ApiKey
+    user: User

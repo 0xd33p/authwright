@@ -12,6 +12,7 @@ from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings, parse_cookies
 from authwright.http import APIError, AuthRequest
 from authwright.options import (
+    ApiKeys,
     ChangeEmail,
     DeleteUser,
     EmailPassword,
@@ -37,6 +38,7 @@ class AuthContext:
     email_verification: EmailVerification | None
     change_email: ChangeEmail | None
     delete_user: DeleteUser | None
+    api_keys: ApiKeys | None
     social_providers: Mapping[str, "SocialProvider"]
     origins: TrustedOrigins
     secret: str = field(repr=False)

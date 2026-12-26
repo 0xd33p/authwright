@@ -18,6 +18,7 @@ from authwright import Account, Session
 from authwright.adapter import Adapter, UniqueViolationError, Where
 from authwright.sqlalchemy import (
     AccountMixin,
+    ApiKeyMixin,
     RateLimitMixin,
     SessionMixin,
     SQLAlchemyAdapter,
@@ -44,6 +45,9 @@ class VerificationModel(VerificationMixin, Base): ...
 
 
 class RateLimitModel(RateLimitMixin, Base): ...
+
+
+class ApiKeyModel(ApiKeyMixin, Base): ...
 
 
 class CounterModel(Base):

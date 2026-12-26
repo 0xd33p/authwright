@@ -7,20 +7,28 @@ from urllib.parse import urlsplit
 
 from pydantic_core import to_json
 
-from authwright.adapter import Adapter
+from authwright.adapter import Adapter, Where
+from authwright.api_keys import (
+    API_KEY_ENDPOINTS,
+    rate_limit_fields,
+    read_key,
+    verify_key,
+)
 from authwright.cookies import CookieSettings
 from authwright.delete_user import DELETE_USER_ENDPOINTS
 from authwright.email_password import EMAIL_PASSWORD_ENDPOINTS
 from authwright.email_verification import EMAIL_VERIFICATION_ENDPOINTS
 from authwright.endpoints import AuthContext, Endpoint, Redirect, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
-from authwright.models import AuthSession
+from authwright.models import ApiKeyUser, AuthSession
 from authwright.options import (
+    ApiKeys,
     ChangeEmail,
     DeleteUser,
     EmailPassword,
     EmailVerification,
     RateLimitOptions,
+    RateLimitRule,
     SessionOptions,
 )
 from authwright.origins import SAFE_METHODS, TrustedOrigins
@@ -60,7 +68,8 @@ class Auth:
 
     `base_url` is the public origin of the API. Cookies are `Secure` if it uses HTTPS.
     Email and password sign-in is off unless `email_password` is set. `social_providers` lists
-    services such as Google that users can sign in with.
+    services such as Google that users can sign in with. `api_keys` lets users create keys for
+    scripts and other programs.
     `trusted_origins` lists other sites, such as a frontend, that may send requests and be
     redirected to. It accepts `*` and `?` wildcards. The origin of `base_url` is always trusted.
     Requests to the authentication routes are rate limited unless `rate_limit` turns it off.
@@ -80,6 +89,7 @@ class Auth:
         change_email: ChangeEmail | None = None,
         delete_user: DeleteUser | None = None,
         social_providers: Sequence[SocialProvider] = (),
+        api_keys: ApiKeys | None = None,
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
         rate_limit: RateLimitOptions | None = None,
@@ -116,6 +126,7 @@ class Auth:
             change_email=change_email,
             delete_user=delete_user,
             social_providers=providers,
+            api_keys=api_keys,
             secret=secret,
             url=f"{url.scheme}://{url.netloc}{base_path}",
             origins=TrustedOrigins(f"{url.scheme}://{url.netloc}", trusted_origins),
@@ -129,6 +140,7 @@ class Auth:
             *USER_ENDPOINTS,
             *DELETE_USER_ENDPOINTS,
             *SOCIAL_ENDPOINTS,
+            *(API_KEY_ENDPOINTS if api_keys else ()),
         )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 
@@ -171,6 +183,8 @@ class Auth:
             status, body = 200, to_json(result)
         except APIError as error:
             status = error.status
+            if error.retry_after is not None:
+                ctx.response_headers.append(("retry-after", str(error.retry_after)))
             body = to_json({"code": error.code, "message": error.message})
         except Exception:
             logger.exception("%s %s failed", endpoint.method, endpoint.path)
@@ -203,3 +217,28 @@ class Auth:
         This only reads. `GET /get-session` is what extends a session.
         """
         return await read_session(RequestContext(self.context, request))
+
+    async def get_api_key_user(self, request: AuthRequest) -> ApiKeyUser | None:
+        """Return who sent a request with an API key to the application's own routes.
+
+        The key is read from `Authorization: Bearer` or `x-api-key`. Each call counts toward
+        the rate limit of the key, so call it once for a request. Raises `APIError` 429 when
+        the key is over its limit.
+        """
+        key = read_key(request.headers)
+        return await self.verify_api_key(key) if key else None
+
+    async def verify_api_key(self, key: str) -> ApiKeyUser | None:
+        """Like `get_api_key_user`, for a key that arrived some other way."""
+        if self.context.api_keys is None:
+            raise RuntimeError("API keys are off. Set api_keys on Auth")
+        return await verify_key(self.context.adapter, key)
+
+    async def set_api_key_rate_limit(self, key_id: str, limit: RateLimitRule | None) -> bool:
+        """Give one key its own limit, or none. Return whether the key exists.
+
+        Only server code can do this. Check who may before calling it.
+        """
+        data = rate_limit_fields(limit) | {"request_count": 0, "last_request": None}
+        record = await self.context.adapter.update("api_key", [Where("id", key_id)], data)
+        return record is not None

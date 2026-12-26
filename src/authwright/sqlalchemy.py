@@ -86,6 +86,27 @@ class VerificationMixin(_CoreMixin):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ApiKeyMixin(_CoreMixin):
+    """Needed only when API keys are turned on."""
+
+    __tablename__ = "api_key"
+
+    config_id: Mapped[str] = mapped_column(String, default="default")
+    name: Mapped[str | None] = mapped_column(String)
+    start: Mapped[str | None] = mapped_column(String)
+    reference_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    prefix: Mapped[str | None] = mapped_column(String)
+    key: Mapped[str] = mapped_column(String, unique=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_request: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    request_count: Mapped[int] = mapped_column(default=0)
+    rate_limit_enabled: Mapped[bool] = mapped_column(default=True)
+    # Milliseconds, and windows of weeks do not fit in 32 bits.
+    rate_limit_time_window: Mapped[int | None] = mapped_column(BigInteger)
+    rate_limit_max: Mapped[int | None]
+
+
 class RateLimitMixin:
     """Needed only when rate limits are stored in the database."""
 
@@ -353,6 +374,7 @@ class SQLAlchemyAdapter(_SQLAlchemyOperations):
         account: type[AccountMixin],
         verification: type[VerificationMixin],
         rate_limit: type[RateLimitMixin] | None = None,
+        api_key: type[ApiKeyMixin] | None = None,
         extra_models: Mapping[str, type[Any]] | None = None,
     ) -> None:
         models: dict[str, type[Any]] = {
@@ -364,6 +386,8 @@ class SQLAlchemyAdapter(_SQLAlchemyOperations):
         }
         if rate_limit is not None:
             models["rate_limit"] = rate_limit
+        if api_key is not None:
+            models["api_key"] = api_key
         super().__init__(models, None)
         self._session_factory = session_factory
 

@@ -11,7 +11,7 @@ from starlette.background import BackgroundTask
 from authwright.auth import Auth
 from authwright.endpoints import Endpoint
 from authwright.http import APIError, AuthRequest
-from authwright.models import AuthSession
+from authwright.models import ApiKeyUser, AuthSession
 
 
 class FastAPIAuth:
@@ -44,6 +44,18 @@ class FastAPIAuth:
     async def optional_session(self, connection: HTTPConnection) -> AuthSession | None:
         """Return the current session, or `None` if nobody is signed in."""
         return await self._auth.get_session(_convert_request(connection))
+
+    async def require_api_key(self, connection: HTTPConnection) -> ApiKeyUser:
+        """Return the key and user of the request, or answer 401. Answer 429 over the limit."""
+        try:
+            current = await self._auth.get_api_key_user(_convert_request(connection))
+        except APIError as error:
+            headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
+            raise HTTPException(error.status, error.message, headers) from None
+        if current is None:
+            # One answer for every reason, so it says nothing about the key.
+            raise HTTPException(401, "Invalid API key", {"WWW-Authenticate": "Bearer"})
+        return current
 
     async def require_trusted_origin(self, connection: HTTPConnection) -> None:
         """Answer 403 to a cross-site request that carries cookies.

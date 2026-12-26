@@ -49,8 +49,12 @@ class AuthResponse:
 class APIError(Exception):
     """An error that the client sees as `{"code": ..., "message": ...}`."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self, status: int, code: str, message: str, *, retry_after: int | None = None
+    ) -> None:
         super().__init__(message)
+        self.retry_after = retry_after
+        """Seconds until it is worth asking again."""
         self.status = status
         self.code = code
         self.message = message
