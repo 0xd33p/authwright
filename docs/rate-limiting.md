@@ -24,7 +24,7 @@ Your own routes are not limited.
 
 ## Limits per account and per recipient
 
-The limits above count per client address. Someone with many addresses gets around them, so two more limits count per account and per email address. They are not yet released.
+The limits above count per client address. Someone with many addresses gets around them, so two more limits count per account and per email address. They were added in 0.1.0a3.
 
 | What is counted | Limit | Option |
 | -- | -- | -- |
