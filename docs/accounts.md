@@ -1,6 +1,6 @@
 # Linked accounts
 
-A user can have several ways to sign in: a password, and accounts at social providers. These routes let them see and change that list. They follow [better-auth](https://www.better-auth.com/docs/concepts/users-accounts). Not yet released.
+A user can have several ways to sign in: a password, and accounts at social providers. These routes let them see and change that list. They follow [better-auth](https://www.better-auth.com/docs/concepts/users-accounts). Added in 0.1.0a4.
 
 ```ts
 const { data: accounts } = await client.listAccounts();

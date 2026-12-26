@@ -16,7 +16,7 @@ authwright is not affiliated with or endorsed by the better-auth team.
 authwright needs Python 3.11 or later. Install the latest alpha from PyPI, and add `google` to the extras for Google sign-in:
 
 ```bash
-pip install "authwright[fastapi,sqlalchemy]==0.1.0a3"
+pip install "authwright[fastapi,sqlalchemy]==0.1.0a4"
 ```
 
 To install the newest unreleased code, use GitHub:
@@ -31,7 +31,7 @@ Then:
 2. Mount the routes and protect your own, as below. The [example application](https://github.com/0xd33p/authwright/blob/main/examples/fastapi-app/README.md) is a complete version
 3. Behind a proxy, read [Rate limiting](https://github.com/0xd33p/authwright/blob/main/docs/rate-limiting.md#behind-a-proxy). If your frontend has another origin, read [Cross-site requests](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md)
 
-More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md), [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md) (GitHub is not yet released), [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md), [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md) and [Linked accounts](https://github.com/0xd33p/authwright/blob/main/docs/accounts.md) (not yet released).
+More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md), [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md), [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md), [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md) and [Linked accounts](https://github.com/0xd33p/authwright/blob/main/docs/accounts.md).
 
 ```python
 import os

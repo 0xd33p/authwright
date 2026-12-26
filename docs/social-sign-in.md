@@ -1,6 +1,6 @@
 # Sign-in with Google and GitHub
 
-Both are tested against stand-ins, **not yet against the real services**. GitHub sign-in is not yet released.
+Both are tested against stand-ins, **not yet against the real services**. GitHub sign-in was added in 0.1.0a4.
 
 ## Set up Google
 
