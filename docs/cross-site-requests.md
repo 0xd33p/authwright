@@ -58,7 +58,7 @@ A browser lets any subdomain set cookies for the whole domain. If you do not con
 auth = Auth(..., base_url="https://app.example.com", host_prefixed_cookies=True)
 ```
 
-Every authwright cookie is then named `__Host-…`, which a browser accepts only from that exact host, over HTTPS. Without it, a sibling subdomain can put its own session cookie in your visitor's browser, and the visitor then acts in an account that is not theirs. Origin checks do not stop this. It is not yet released.
+Every authwright cookie is then named `__Host-…`, which a browser accepts only from that exact host, over HTTPS. Without it, a sibling subdomain can put its own session cookie in your visitor's browser, and the visitor then acts in an account that is not theirs. Origin checks do not stop this.
 
 - It is off by default, because better-auth uses the `__Secure-` names and changing them signs everyone out.
 - It needs an `https` `base_url`, so keep it off in local development over `http`.

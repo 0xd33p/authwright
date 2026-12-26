@@ -1,6 +1,6 @@
 # Roles and bans
 
-Limit routes to administrators, and stop an abusive account at once. The fields and routes follow the [admin plugin of better-auth](https://www.better-auth.com/docs/plugins/admin). Not yet released.
+Limit routes to administrators, and stop an abusive account at once. The fields and routes follow the [admin plugin of better-auth](https://www.better-auth.com/docs/plugins/admin). Added in 0.1.0a3.
 
 ## Turn them on
 
