@@ -53,7 +53,9 @@ def make_app(adapter: Adapter, email_password: EmailPassword | None) -> FastAPI:
 
 def make_client(app: FastAPI, **options: Any) -> AsyncClient:
     transport = ASGITransport(app, client=("192.0.2.1", 1234))
-    return AsyncClient(transport=transport, base_url="https://api.example.com", **options)
+    client = AsyncClient(transport=transport, base_url="https://api.example.com", **options)
+    client.headers["Origin"] = "https://api.example.com"  # As a browser on this site would.
+    return client
 
 
 @pytest.fixture

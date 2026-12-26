@@ -3,7 +3,7 @@
 A FastAPI application with email and password sign-in, stored in SQLite.
 
 > [!WARNING]
-> authwright has no CSRF protection or rate limiting yet. Run this on your own machine only.
+> authwright has no rate limiting yet. Run this on your own machine only.
 
 Run these commands from the root of the repository.
 
@@ -41,10 +41,10 @@ Call the protected route:
 curl -b cookies.txt http://localhost:8000/me
 ```
 
-Sign out:
+Sign out. A request that carries cookies must say which site sends it, as browsers do with `Origin`:
 
 ```bash
-curl -b cookies.txt -c cookies.txt -H 'Content-Type: application/json' -d '{}' http://localhost:8000/api/auth/sign-out
+curl -b cookies.txt -c cookies.txt -H 'Origin: http://localhost:8000' -H 'Content-Type: application/json' -d '{}' http://localhost:8000/api/auth/sign-out
 ```
 
 The protected route now answers 401:
@@ -59,7 +59,7 @@ Sign in again:
 curl -c cookies.txt -H 'Content-Type: application/json' -d '{"email":"ada@example.com","password":"password123"}' http://localhost:8000/api/auth/sign-in/email
 ```
 
-Interactive API documentation is at <http://localhost:8000/docs>.
+Interactive API documentation is at <http://localhost:8000/docs>. Open it with `localhost`, not `127.0.0.1`, so that it matches `BASE_URL`.
 
 ## Settings
 

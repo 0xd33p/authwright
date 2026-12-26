@@ -13,7 +13,7 @@ from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
 from authwright.models import Account, User
 from authwright.options import EmailPassword
-from authwright.redirects import check_callback_url, to_location_header
+from authwright.redirects import to_location_header
 from authwright.sessions import create_session, set_session_cookies, start_session
 
 logger = logging.getLogger(__name__)
@@ -108,7 +108,6 @@ class SignInBody(BaseModel):
 
 async def _sign_in(ctx: RequestContext) -> dict[str, object]:
     body = ctx.parse_body(SignInBody)
-    check_callback_url(body.callback_url)
     options = ctx.auth.email_password
     if options is None:
         raise APIError(400, "EMAIL_PASSWORD_DISABLED", "Email and password is not enabled")
@@ -156,6 +155,6 @@ async def _check_credentials(
 
 
 EMAIL_PASSWORD_ENDPOINTS = (
-    Endpoint("POST", "/sign-up/email", _sign_up, SignUpBody),
-    Endpoint("POST", "/sign-in/email", _sign_in, SignInBody),
+    Endpoint("POST", "/sign-up/email", _sign_up, SignUpBody, signs_in=True),
+    Endpoint("POST", "/sign-in/email", _sign_in, SignInBody, signs_in=True),
 )
