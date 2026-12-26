@@ -20,6 +20,7 @@ from authwright.options import (
     SessionOptions,
 )
 from authwright.origins import TrustedOrigins
+from authwright.rate_limit import RateLimiter
 
 if TYPE_CHECKING:  # `social` imports this module.
     from authwright.social import SocialProvider
@@ -39,6 +40,7 @@ class AuthContext:
     change_email: ChangeEmail | None
     delete_user: DeleteUser | None
     api_keys: ApiKeys | None
+    limits: RateLimiter
     social_providers: Mapping[str, "SocialProvider"]
     origins: TrustedOrigins
     secret: str = field(repr=False)

@@ -1,6 +1,6 @@
 # Rate limiting
 
-authwright limits how often one client can call each authentication route, to slow down password guessing. It is on by default.
+authwright limits how often one client can call each authentication route, and how often one account or email address can be tried, to slow down password guessing. It is on by default.
 
 ## Limits
 
@@ -22,12 +22,43 @@ A frontend on another origin can read the header only if CORS exposes it: `CORSM
 
 Your own routes are not limited.
 
-## What is not covered
+## Limits per account and per recipient
 
-Limits count per client address, not per account or per recipient. Someone with many addresses can keep guessing the password of one account, or keep sending reset and verification emails to one person.
+The limits above count per client address. Someone with many addresses gets around them, so two more limits count per account and per email address. They are not yet released.
 
-* Put a firewall or bot protection in front of sign-in if this matters to you.
-* To limit email per recipient, check in your send function when you last wrote to that address, and drop the message if it was recently.
+| What is counted | Limit | Option |
+| -- | -- | -- |
+| Wrong passwords for one account, from all addresses together | 10 in 15 minutes | `account` |
+| Emails of one kind to one address | 5 in an hour | `recipient` |
+
+```python
+RateLimitOptions(
+    account=RateLimitRule(window=timedelta(minutes=15), max=10),
+    recipient=RateLimitRule(window=timedelta(hours=1), max=5),
+)
+```
+
+`None` turns one of them off, and `enabled=False` turns off every limit.
+
+### Passwords
+
+Over the limit, `/sign-in/email` answers 429 even for the right password, with the headers `X-Retry-After` and `Retry-After`. Unknown addresses are counted the same way, so the answer does not reveal whether an account exists. Right passwords do not count. The routes that check the password of a signed-in user have a count of their own, so a stolen session cannot lock the owner out of signing in.
+
+**The owner is not locked out on a browser they have used.** After a right password, the browser keeps a signed cookie, `better-auth.known_device`, for 180 days, and it is counted apart from everyone else. A new password makes older cookies useless.
+
+Someone on a new browser, or a client that keeps no cookies, has to wait while an account is being guessed at. A password reset lets them in: it sets the cookie in the browser that used the link. Turn on password reset, or set `account=None` if that wait is not acceptable.
+
+### Emails
+
+Past the limit, no email is sent and the answer stays the same. Each kind is counted apart: verification, password reset, change of address, confirmation of a change, account deletion and "you already have an account". The newest link of a kind that did arrive still works until it expires.
+
+Someone who floods an address can stop its owner from getting a new link for an hour. The owner already has the links that the flood sent.
+
+### What is still not covered
+
+- One password tried against many accounts. Only the limit per address slows that down, so put bot protection in front of sign-in if it matters to you.
+- In memory, each process counts on its own. Use database storage to share the counts.
+- Someone who can fill the memory of a process with made-up email addresses, at least 100,000 of them, pushes older counts out. Database storage keeps them.
 
 ## Behind a proxy
 

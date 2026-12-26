@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 import pytest
 from fastapi import Depends, FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 
 from authwright import Auth, AuthSession, EmailPassword, ScryptHasher
 from authwright.adapter import Adapter, Where
@@ -24,6 +24,16 @@ CLEARED = [
     f"{name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"
     for name in (SESSION_COOKIE, REMEMBER_COOKIE)
 ]
+
+
+def session_cookies(response: Response) -> list[str]:
+    """The cookies of the session. The browser is marked as known besides."""
+    cookies = response.headers.get_list("set-cookie")
+    known = [c for c in cookies if c.startswith("__Secure-better-auth.known_device=")]
+    assert len(known) == 1 and known[0].endswith(
+        "; Max-Age=15552000; Path=/; HttpOnly; Secure; SameSite=Lax"
+    )
+    return [cookie for cookie in cookies if cookie not in known]
 
 
 def make_app(adapter: Adapter, email_password: EmailPassword | None) -> FastAPI:
@@ -93,7 +103,7 @@ async def test_sign_up_signs_the_user_in(adapter: Adapter, client: AsyncClient) 
     }
     assert (body["user"]["email"], body["user"]["emailVerified"]) == ("ada@example.com", False)
     assert body["user"]["image"] is None
-    [cookie] = response.headers.get_list("set-cookie")
+    [cookie] = session_cookies(response)
     assert cookie.startswith(f"{SESSION_COOKIE}={body['token']}.")
     assert cookie.endswith("; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax")
 
@@ -116,7 +126,7 @@ async def test_sign_up_without_being_remembered(client: AsyncClient) -> None:
     )
 
     assert response.json()["user"]["image"] == "https://example.com/a.png"
-    cookies = response.headers.get_list("set-cookie")
+    cookies = session_cookies(response)
     assert [cookie.partition("=")[0] for cookie in cookies] == [SESSION_COOKIE, REMEMBER_COOKIE]
     assert not any("Max-Age" in cookie for cookie in cookies)
 
@@ -241,7 +251,7 @@ async def test_sign_in(adapter: Adapter, client: AsyncClient, ada: dict[str, Any
     assert response.status_code == 200
     body = response.json()
     assert body == {"redirect": False, "token": body["token"], "user": ada}
-    [cookie] = response.headers.get_list("set-cookie")
+    [cookie] = session_cookies(response)
     assert cookie.startswith(f"{SESSION_COOKIE}={body['token']}.")
     assert "; Max-Age=604800; " in cookie
     assert "location" not in response.headers
@@ -252,7 +262,7 @@ async def test_sign_in(adapter: Adapter, client: AsyncClient, ada: dict[str, Any
 async def test_sign_in_without_being_remembered(client: AsyncClient, ada: object) -> None:
     response = await client.post(SIGN_IN, json=CREDENTIALS | {"rememberMe": False})
 
-    cookies = response.headers.get_list("set-cookie")
+    cookies = session_cookies(response)
     assert [cookie.partition("=")[0] for cookie in cookies] == [SESSION_COOKIE, REMEMBER_COOKIE]
     assert not any("Max-Age" in cookie for cookie in cookies)
 

@@ -193,6 +193,14 @@ class RateLimitOptions:
         default_factory=dict[str, RateLimitRule | Literal[False]]
     )
     """Limits by path after the base path, such as `/sign-in/email`. `False` means no limit."""
+    account: RateLimitRule | None = field(
+        default_factory=lambda: RateLimitRule(window=timedelta(minutes=15), max=10)
+    )
+    """Wrong passwords for one account, from all addresses together. `None` means no limit."""
+    recipient: RateLimitRule | None = field(
+        default_factory=lambda: RateLimitRule(window=timedelta(hours=1), max=5)
+    )
+    """Emails of one kind to one address. `None` means no limit."""
 
     def __post_init__(self) -> None:
         RateLimitRule(window=self.window, max=self.max)

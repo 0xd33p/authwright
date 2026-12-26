@@ -333,7 +333,7 @@ async def test_old_database_rows_are_deleted(adapter: Adapter, clock: Clock) -> 
     auth = make_auth(RateLimitOptions(storage="database"), adapter)
     await call(auth, ip="198.51.100.1")
     await call(auth)
-    clock.advance(61)  # Longer than every window.
+    clock.advance(3601)  # Longer than every window.
 
     await call(auth)
 

@@ -7,6 +7,7 @@ from typing import Annotated
 import jwt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from authwright.account_limits import may_email
 from authwright.adapter import UniqueViolationError, Where
 from authwright.email_change_links import (
     consume_email_change_link,
@@ -68,7 +69,8 @@ def send_after_response(
     """Send the email once the response is out, so that the time taken reveals nothing."""
 
     async def send() -> None:
-        await _send(ctx, options, user, callback_url)
+        if await may_email(ctx, "verification", user.email):
+            await _send(ctx, options, user, callback_url)
 
     ctx.after_response(send)
 
@@ -85,6 +87,9 @@ def send_new_address_after_response(
     """Ask `new_email` to confirm that `user` may move to it."""
 
     async def send() -> None:
+        # Counted apart, so that other accounts cannot use up the owner's own emails.
+        if not await may_email(ctx, "new-address", new_email):
+            return
         token = create_verification_token(
             ctx.auth.secret,
             user,
@@ -145,7 +150,8 @@ async def _send_verification_email(ctx: RequestContext) -> dict[str, bool]:
         if current.user.email_verified:
             raise APIError(400, "EMAIL_ALREADY_VERIFIED", "Email is already verified")
         # A signed-in user may learn that sending failed.
-        await _send(ctx, options, current.user, body.callback_url)
+        if await may_email(ctx, "verification", current.user.email):
+            await _send(ctx, options, current.user, body.callback_url)
     return {"status": True}
 
 

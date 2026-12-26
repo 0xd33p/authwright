@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from authwright._ids import generate_id
+from authwright.account_limits import count_attempt, may_email
 from authwright.adapter import Where
 from authwright.credentials import find_credential_account
 from authwright.email_change_links import revoke_email_change_links
@@ -58,7 +59,8 @@ async def _delete_user(ctx: RequestContext) -> dict[str, object]:
         )
 
         async def send_link() -> None:
-            await send(AccountDeletionEmail(user=user, url=url, token=token))
+            if await may_email(ctx, "delete-account", user.email):
+                await send(AccountDeletionEmail(user=user, url=url, token=token))
 
         ctx.after_response(send_link)
         return {"success": True, "message": "Verification email sent"}
@@ -80,8 +82,12 @@ async def _check_password(ctx: RequestContext, user_id: str, password: str) -> N
     account = await find_credential_account(ctx.auth.adapter, user_id)
     if account is None or not account.password:
         raise APIError(400, "CREDENTIAL_ACCOUNT_NOT_FOUND", "Credential account not found")
+    attempt = await count_attempt(
+        ctx, bucket=f"session:{user_id}", user_id=user_id, password_hash=account.password
+    )
     if not await ctx.auth.email_password.hasher.verify(password, account.password):
         raise APIError(400, "INVALID_PASSWORD", "Invalid password")
+    await attempt.succeeded()
 
 
 async def _create_token(ctx: RequestContext, options: DeleteUser, user_id: str) -> str:

@@ -132,6 +132,7 @@ class Auth:
             delete_user=delete_user,
             social_providers=providers,
             api_keys=api_keys,
+            limits=self._rate_limiter,
             secret=secret,
             url=f"{url.scheme}://{url.netloc}{base_path}",
             origins=TrustedOrigins(f"{url.scheme}://{url.netloc}", trusted_origins),
@@ -189,7 +190,8 @@ class Auth:
         except APIError as error:
             status = error.status
             if error.retry_after is not None:
-                ctx.response_headers.append(("retry-after", str(error.retry_after)))
+                wait = str(error.retry_after)
+                ctx.response_headers += [("retry-after", wait), ("x-retry-after", wait)]
             body = to_json({"code": error.code, "message": error.message})
         except Exception:
             logger.exception("%s %s failed", endpoint.method, endpoint.path)

@@ -63,6 +63,10 @@ class _Storage(Protocol):
         """Count a request. Return `None`, or the seconds to wait if it is over the limit."""
         ...
 
+    async def refund(self, key: str) -> None:
+        """Take one counted request back."""
+        ...
+
 
 @dataclass(slots=True)
 class _Entry:
@@ -93,6 +97,13 @@ class _MemoryStorage:
         entry.expires_at = now + window
         self._entries.move_to_end(key)
         return None
+
+    async def refund(self, key: str) -> None:
+        entry = self._entries.get(key)
+        if entry is not None:
+            entry.count -= 1
+            if entry.count <= 0:
+                del self._entries[key]
 
     def _prune(self, now: int) -> None:
         for key in [key for key, entry in self._entries.items() if now >= entry.expires_at]:
@@ -151,6 +162,11 @@ class _DatabaseStorage:
             if now - last_request < window and _as_int(row["count"]) >= rule.max:
                 return _seconds_until(last_request + window, now)
 
+    async def refund(self, key: str) -> None:
+        await self._adapter.increment_one(
+            _MODEL, [Where("key", key), Where("count", 0, "gt")], {"count": -1}, {}
+        )
+
     async def _prune(self, now: int) -> None:
         try:
             await self._adapter.delete_many(
@@ -180,12 +196,34 @@ class RateLimiter:
         self._enabled = options.enabled
         self._warned = False
         custom = [rule for rule in options.rules.values() if isinstance(rule, RateLimitRule)]
-        longest = max(rule.window for rule in (self._default, _SIGN_IN_RULE, _EMAIL_RULE, *custom))
-        self._storage: _Storage = (
-            _DatabaseStorage(adapter, longest)
-            if options.storage == "database"
-            else _MemoryStorage()
-        )
+        self._account = options.account if options.enabled else None
+        self._recipient = options.recipient if options.enabled else None
+        extra = [rule for rule in (self._account, self._recipient) if rule]
+        rules = (self._default, _SIGN_IN_RULE, _EMAIL_RULE, *custom, *extra)
+        longest = max(rule.window for rule in rules)
+        self._storage: _Storage
+        self._accounts: _Storage
+        if options.storage == "database":
+            self._storage = self._accounts = _DatabaseStorage(adapter, longest)
+        else:
+            # Apart, so that a flood of new addresses cannot push an account's count out.
+            self._storage, self._accounts = _MemoryStorage(), _MemoryStorage()
+
+    @property
+    def limits_accounts(self) -> bool:
+        return self._account is not None
+
+    async def count_attempt(self, key: str) -> int | None:
+        """Count a password check. Return `None`, or the seconds to wait."""
+        return await self._accounts.consume(key, self._account) if self._account else None
+
+    async def refund_attempt(self, key: str) -> None:
+        if self._account:
+            await self._accounts.refund(key)
+
+    async def count_email(self, key: str) -> int | None:
+        """Count an email. Return `None`, or the seconds to wait."""
+        return await self._accounts.consume(key, self._recipient) if self._recipient else None
 
     async def check(self, path: str, client_ip: str | None) -> int | None:
         """Count a request. Return `None`, or the seconds to wait if it is over the limit."""
