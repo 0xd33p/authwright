@@ -29,6 +29,7 @@ from authwright.password_reset import PASSWORD_RESET_ENDPOINTS
 from authwright.rate_limit import RateLimiter
 from authwright.redirects import to_location_header
 from authwright.sessions import SESSION_ENDPOINTS, read_session
+from authwright.social import SOCIAL_ENDPOINTS, SocialProvider
 from authwright.user import USER_ENDPOINTS
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,8 @@ class Auth:
     """Configuration and request handling, independent of any web framework.
 
     `base_url` is the public origin of the API. Cookies are `Secure` if it uses HTTPS.
-    Email and password sign-in is off unless `email_password` is set.
+    Email and password sign-in is off unless `email_password` is set. `social_providers` lists
+    services such as Google that users can sign in with.
     `trusted_origins` lists other sites, such as a frontend, that may send requests and be
     redirected to. It accepts `*` and `?` wildcards. The origin of `base_url` is always trusted.
     Requests to the authentication routes are rate limited unless `rate_limit` turns it off.
@@ -77,6 +79,7 @@ class Auth:
         email_verification: EmailVerification | None = None,
         change_email: ChangeEmail | None = None,
         delete_user: DeleteUser | None = None,
+        social_providers: Sequence[SocialProvider] = (),
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
         rate_limit: RateLimitOptions | None = None,
@@ -95,6 +98,10 @@ class Auth:
         if max_body_size < 1:
             raise ValueError("max_body_size must be at least 1")
 
+        providers = {provider.id: provider for provider in social_providers}
+        if len(providers) != len(social_providers):
+            raise ValueError("Each social provider can be listed only once")
+
         self.base_path = base_path
         self.max_body_size = max_body_size
         self._rate_limiter = RateLimiter(rate_limit or RateLimitOptions(), adapter)
@@ -108,6 +115,7 @@ class Auth:
             email_verification=email_verification,
             change_email=change_email,
             delete_user=delete_user,
+            social_providers=providers,
             secret=secret,
             url=f"{url.scheme}://{url.netloc}{base_path}",
             origins=TrustedOrigins(f"{url.scheme}://{url.netloc}", trusted_origins),
@@ -120,6 +128,7 @@ class Auth:
             *PASSWORD_CHANGE_ENDPOINTS,
             *USER_ENDPOINTS,
             *DELETE_USER_ENDPOINTS,
+            *SOCIAL_ENDPOINTS,
         )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 

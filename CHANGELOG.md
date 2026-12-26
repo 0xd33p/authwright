@@ -2,6 +2,12 @@
 
 Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
 
+## Unreleased
+
+### Added
+
+- Sign-in with Google, with account linking by verified email address: `authwright[google]`, see [Sign-in with Google](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md)
+
 ## 0.1.0a1 (2026-12-26)
 
 The first alpha. It follows better-auth 1.7.32. **Do not use it in production yet.**

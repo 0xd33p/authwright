@@ -74,3 +74,4 @@ Interactive API documentation is at <http://localhost:8000/docs>. Open it with `
 | `AUTHWRIGHT_SECRET` | None, required |
 | `BASE_URL` | `http://localhost:8000` |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./authwright-example.db` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | None. Both turn on [Google sign-in](../../docs/social-sign-in.md) |
