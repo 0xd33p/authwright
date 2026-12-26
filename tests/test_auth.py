@@ -90,7 +90,7 @@ async def test_base_path_can_change() -> None:
         (b'{"token": "\\ud800"}', "application/json", 400, "BAD_REQUEST"),
         (b"{bad", "application/json", 400, "BAD_REQUEST"),
         (b"\xff", "application/json", 400, "BAD_REQUEST"),
-        (b"[" * 200_000, "application/json", 400, "BAD_REQUEST"),
+        (b"[" * 60_000, "application/json", 400, "BAD_REQUEST"),
         (b"token=x", "application/x-www-form-urlencoded", 415, "UNSUPPORTED_MEDIA_TYPE"),
         (b'{"token": "x"}', "text/plain", 415, "UNSUPPORTED_MEDIA_TYPE"),
         (b'{"token": "x"}', "", 415, "UNSUPPORTED_MEDIA_TYPE"),

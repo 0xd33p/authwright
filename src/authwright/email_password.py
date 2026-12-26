@@ -12,7 +12,7 @@ from authwright.email_verification import send_after_response
 from authwright.emails import EMAIL_PATTERN, Email
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
-from authwright.models import Account, User
+from authwright.models import MAX_IMAGE_LENGTH, MAX_NAME_LENGTH, Account, User
 from authwright.options import EmailPassword
 from authwright.redirects import to_location_header
 from authwright.sessions import create_session, set_session_cookies, start_session
@@ -23,10 +23,10 @@ logger = logging.getLogger(__name__)
 class SignUpBody(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel)
 
-    name: str
+    name: Annotated[str, Field(max_length=MAX_NAME_LENGTH)]
     email: Email
     password: Annotated[str, Field(min_length=1, repr=False)]
-    image: str = ""
+    image: Annotated[str, Field(max_length=MAX_IMAGE_LENGTH)] = ""
     remember_me: bool = True
     callback_url: Annotated[str, Field(alias="callbackURL")] = ""
 

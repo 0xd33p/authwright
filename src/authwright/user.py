@@ -15,6 +15,7 @@ from authwright.email_verification import (
 from authwright.emails import Email
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
+from authwright.models import MAX_IMAGE_LENGTH, MAX_NAME_LENGTH
 from authwright.options import ChangeEmailConfirmation
 from authwright.sessions import require_session
 
@@ -23,8 +24,8 @@ class UpdateUserBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     # Neither is required. A missing field stays as it is, and `image` can be removed with null.
-    name: str = ""
-    image: str | None = None
+    name: Annotated[str, Field(max_length=MAX_NAME_LENGTH)] = ""
+    image: Annotated[str, Field(max_length=MAX_IMAGE_LENGTH)] | None = None
 
 
 async def _update_user(ctx: RequestContext) -> dict[str, bool]:
