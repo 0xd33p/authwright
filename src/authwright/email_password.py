@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from authwright.adapter import UniqueViolationError, Where
+from authwright.credentials import find_credential_account
 from authwright.email_verification import send_after_response
 from authwright.emails import EMAIL_PATTERN, Email
 from authwright.endpoints import Endpoint, RequestContext
@@ -38,10 +39,10 @@ def _length(password: str) -> int:
 def check_password_length(options: EmailPassword, password: str) -> None:
     if _length(password) < options.min_password_length:
         raise APIError(400, "PASSWORD_TOO_SHORT", "Password too short")
-    _check_password_not_too_long(options, password)
+    check_password_not_too_long(options, password)
 
 
-def _check_password_not_too_long(options: EmailPassword, password: str) -> None:
+def check_password_not_too_long(options: EmailPassword, password: str) -> None:
     if _length(password) > options.max_password_length:
         raise APIError(400, "PASSWORD_TOO_LONG", "Password too long")
 
@@ -144,7 +145,7 @@ async def _sign_in(ctx: RequestContext) -> dict[str, object]:
         raise APIError(400, "EMAIL_PASSWORD_DISABLED", "Email and password is not enabled")
     if not EMAIL_PATTERN.fullmatch(body.email):
         raise APIError(400, "INVALID_EMAIL", "Invalid email")
-    _check_password_not_too_long(options, body.password)
+    check_password_not_too_long(options, body.password)
 
     user = await _check_credentials(ctx, options, body.email.lower(), body.password)
     if user is None:
@@ -172,21 +173,13 @@ async def _check_credentials(
     user = await ctx.auth.adapter.find_one("user", [Where("email", email)])
     stored_hash = None
     if user is not None:
-        user_id = str(user["id"])
-        account = await ctx.auth.adapter.find_one(
-            "account",
-            [
-                Where("user_id", user_id),
-                Where("provider_id", "credential"),
-                Where("account_id", user_id),
-            ],
-        )
-        stored_hash = account["password"] if account is not None else None
+        account = await find_credential_account(ctx.auth.adapter, str(user["id"]))
+        stored_hash = account.password if account is not None else None
     if user is None or not stored_hash:
         # Take as long as a real check, so timing does not reveal it either.
         await options.hasher.hash(password)
         return None
-    if not await options.hasher.verify(password, str(stored_hash)):
+    if not await options.hasher.verify(password, stored_hash):
         return None
     return User.model_validate(user)
 

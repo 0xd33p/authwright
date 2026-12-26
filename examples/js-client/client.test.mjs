@@ -220,3 +220,26 @@ test("a forgotten password can be reset", async () => {
   const fresh = await client.signIn.email({ email: user.email, password: newPassword, fetchOptions });
   assert.equal(fresh.error, null);
 });
+
+test("a signed-in user can change the password", async () => {
+  // The session of the sign-in in the test above.
+  const currentPassword = "a-new-password";
+  const wrong = await client.$fetch("/verify-password", { method: "POST", body: { password: "no" } });
+  assert.equal(wrong.error.code, "INVALID_PASSWORD");
+  const right = await client.$fetch("/verify-password", {
+    method: "POST",
+    body: { password: currentPassword },
+  });
+  assert.equal(right.error, null);
+
+  const { data, error } = await client.changePassword({
+    currentPassword,
+    newPassword: "a-third-password",
+    revokeOtherSessions: true,
+  });
+
+  assert.equal(error, null);
+  assert.ok(data.token);
+  assert.equal(await protectedStatus(), 200);
+  assert.equal((await client.listSessions()).data.length, 1);
+});

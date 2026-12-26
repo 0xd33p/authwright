@@ -27,6 +27,8 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Reset link without `callbackURL` | Redirects to an error page under the API | 400 `VALIDATION_ERROR` | authwright has no pages of its own |
 | Reset token | Stored after the lookup, before the response | Stored after the response | Both answers to a request take as long |
 | Plain or hashed verification identifiers | Configurable | Plain | The option is not implemented yet |
+| Password changed or reset while `/change-password` runs | The later write wins | 400 `INVALID_PASSWORD` | A request that knew the old password must not undo a reset |
+| `/change-password` without email and password sign-in | Works if an account exists | 400 `EMAIL_PASSWORD_DISABLED` | The password settings come from `EmailPassword` |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

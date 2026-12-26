@@ -8,6 +8,7 @@ from pydantic.alias_generators import to_camel
 
 from authwright._ids import generate_id
 from authwright.adapter import Operations, Where
+from authwright.credentials import find_credential_account
 from authwright.email_password import check_password_length
 from authwright.emails import Email, encode_uri_component
 from authwright.endpoints import Endpoint, Redirect, RequestContext
@@ -133,14 +134,7 @@ async def _reset_password(ctx: RequestContext) -> dict[str, bool]:
 
 
 async def _set_password(operations: Operations, user_id: str, password_hash: str) -> None:
-    account = await operations.find_one(
-        "account",
-        [
-            Where("user_id", user_id),
-            Where("provider_id", "credential"),
-            Where("account_id", user_id),
-        ],
-    )
+    account = await find_credential_account(operations, user_id)
     if account is None:  # The user signed up another way.
         new = Account(
             user_id=user_id, provider_id="credential", account_id=user_id, password=password_hash
@@ -149,7 +143,7 @@ async def _set_password(operations: Operations, user_id: str, password_hash: str
         return
     await operations.update(
         "account",
-        [Where("id", str(account["id"]))],
+        [Where("id", account.id)],
         {"password": password_hash, "updated_at": datetime.now(UTC)},
     )
 

@@ -20,6 +20,7 @@ from authwright.options import (
     SessionOptions,
 )
 from authwright.origins import SAFE_METHODS, TrustedOrigins
+from authwright.password_change import PASSWORD_CHANGE_ENDPOINTS
 from authwright.password_reset import PASSWORD_RESET_ENDPOINTS
 from authwright.rate_limit import RateLimiter
 from authwright.redirects import to_location_header
@@ -84,6 +85,7 @@ class Auth:
             *EMAIL_PASSWORD_ENDPOINTS,
             *EMAIL_VERIFICATION_ENDPOINTS,
             *PASSWORD_RESET_ENDPOINTS,
+            *PASSWORD_CHANGE_ENDPOINTS,
         )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 
