@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import from_json
@@ -12,6 +12,7 @@ from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings, parse_cookies
 from authwright.http import APIError, AuthRequest
 from authwright.options import (
+    Admin,
     ApiKeys,
     ChangeEmail,
     DeleteUser,
@@ -40,6 +41,7 @@ class AuthContext:
     change_email: ChangeEmail | None
     delete_user: DeleteUser | None
     api_keys: ApiKeys | None
+    admin: Admin | None
     limits: RateLimiter
     social_providers: Mapping[str, "SocialProvider"]
     origins: TrustedOrigins
@@ -83,6 +85,11 @@ class RequestContext:
 
     def _set_cookie(self, header: str) -> None:
         self.response_headers.append(("set-cookie", header))
+
+    def new_user_fields(self) -> dict[str, Any]:
+        """What the admin options add to a user who is created."""
+        admin = self.auth.admin
+        return {} if admin is None else {"role": admin.default_role, "banned": False}
 
     def json(self) -> object:
         """Return the decoded body, or `None` if there is none."""

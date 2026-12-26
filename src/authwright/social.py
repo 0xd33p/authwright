@@ -210,7 +210,12 @@ async def _callback(ctx: RequestContext) -> Redirect:
     except _Refused as refused:
         logger.warning("Refused a social sign-in: %s", refused.code)
         return _error_redirect(state.error_url, refused.code)
-    await start_session(ctx, user.id, remember=True)
+    try:
+        await start_session(ctx, user.id, remember=True)
+    except APIError as error:
+        if error.code != "BANNED_USER":
+            raise
+        return _error_redirect(state.error_url, "banned")
     return Redirect((state.new_user_url if is_new else "") or state.callback_url)
 
 
@@ -272,6 +277,8 @@ async def _find_or_create_user(
         # registered by someone else, who would keep its password after the link.
         if not (profile.email_verified and user.email_verified):
             raise _Refused("account_not_linked")
+        if user.is_banned:  # Nor does a banned user get another way to sign in.
+            raise _Refused("banned")
         await adapter.create("account", _new_account(user.id, provider, tokens, profile))
         return False, user
 
@@ -286,6 +293,7 @@ async def _find_or_create_user(
         email=email,
         email_verified=True,
         image=image.replace("\0", "") if image else None,
+        **ctx.new_user_fields(),
     )
     async with adapter.transaction() as transaction:
         await transaction.create("user", user.to_record())

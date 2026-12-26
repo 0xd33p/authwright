@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { apiKeyClient } from "@better-auth/api-key/client";
 import { createAuthClient } from "better-auth/client";
+import { adminClient } from "better-auth/client/plugins";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const user = { name: "Ada", email: "ada@example.com", password: "password123" };
@@ -79,7 +80,7 @@ before(async () => {
   client = createAuthClient({
     baseURL,
     fetchOptions: { customFetchImpl: browserFetch },
-    plugins: [apiKeyClient()],
+    plugins: [apiKeyClient(), adminClient()],
   });
 
   for (let attempt = 0; attempt < 300 && server.exitCode === null; attempt++) {
@@ -343,4 +344,32 @@ test("a user creates, uses and deletes an API key", async () => {
   assert.equal(renamed.data.name, "deploy");
   assert.equal((await client.apiKey.delete({ keyId: created.id })).data.success, true);
   assert.equal((await call()).status, 401);
+});
+
+test("an admin bans and unbans a user", async () => {
+  const password = "password123";
+  // Addresses of its own, so that the earlier tests have not used up its rate limits.
+  let request = 0;
+  const from = () => ({ headers: { "x-forwarded-for": `198.51.100.${++request}` } });
+  const target = { name: "Eve", email: "eve@example.com", password };
+  const { data: eve } = await client.signUp.email(target, from());
+  assert.equal(eve.user.role, "user");
+
+  const boss = { name: "Root", email: "root@example.com", password };
+  const { data: root } = await client.signUp.email(boss, from());
+  assert.ok((await client.admin.banUser({ userId: eve.user.id })).error);
+  const made = await fetch(`${baseURL}/test/make-admin/${root.user.id}`, { method: "POST" });
+  assert.equal(made.status, 200);
+
+  const banned = await client.admin.banUser({ userId: eve.user.id, banReason: "spam" });
+  assert.equal(banned.error, null);
+  assert.equal(banned.data.user.banned, true);
+  const refused = await client.signIn.email({ email: target.email, password }, from());
+  assert.equal(refused.error.code, "BANNED_USER");
+
+  await client.signIn.email({ email: boss.email, password }, from());
+  const role = await client.admin.setRole({ userId: eve.user.id, role: "admin" });
+  assert.equal(role.data.user.role, "admin");
+  assert.equal((await client.admin.unbanUser({ userId: eve.user.id })).data.user.banned, false);
+  assert.equal((await client.signIn.email({ email: target.email, password }, from())).error, null);
 });

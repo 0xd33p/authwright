@@ -57,6 +57,12 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Limit per recipient | None | 5 emails of one kind an hour to an address | Flooding a mailbox |
 | `known_device` cookie | None | Set after a right password | So that the limit per account does not lock the owner out |
 | Cookie names | `__Secure-` on HTTPS | The same, or `__Host-` with `host_prefixed_cookies` | A sibling subdomain cannot set a `__Host-` cookie |
+| Admin plugin | A plugin | Built in, turned on with `Admin` | There is no plugin system yet |
+| Admin routes | Also create, list, update and remove users, impersonation, sessions, passwords and permissions | `ban-user`, `unban-user` and `set-role` | The others are not implemented |
+| Permissions | Access control with statements per role | Role names only | Not implemented |
+| Fresh session for `set-role` and `unban-user` | Not needed | Needed | They give access |
+| Banned user with an open session or API key | Sessions are deleted when banned | Also refused each time they are used | A session or key must not outlive the ban |
+| `unban-user` | Keeps sessions | Deletes them | None may come back to life |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

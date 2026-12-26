@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     and_,
     delete,
+    false,
     func,
     insert,
     select,
@@ -51,6 +52,16 @@ class UserMixin(_CoreMixin):
     email: Mapped[str] = mapped_column(String, unique=True)
     email_verified: Mapped[bool] = mapped_column(default=False)
     image: Mapped[str | None] = mapped_column(Text)
+
+
+class AdminUserMixin(UserMixin):
+    """The user model when roles and bans are turned on."""
+
+    role: Mapped[str | None] = mapped_column(String)
+    # A default in the database too, so that a migration fills the rows that exist.
+    banned: Mapped[bool] = mapped_column(default=False, server_default=false())
+    ban_reason: Mapped[str | None] = mapped_column(Text)
+    ban_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SessionMixin(_CoreMixin):

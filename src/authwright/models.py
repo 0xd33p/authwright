@@ -10,6 +10,8 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainSerializer,
+    SerializerFunctionWrapHandler,
+    model_serializer,
 )
 from pydantic.alias_generators import to_camel
 
@@ -66,11 +68,48 @@ class _CoreModel(BaseModel):
         return dict(self)
 
 
+_ADMIN_FIELDS = ("role", "banned", "ban_reason", "ban_expires")
+
+
 class User(_CoreModel):
     name: str
     email: Annotated[str, AfterValidator(str.lower)]
     email_verified: bool = False
     image: str | None = None
+    # Present only for an application that has the columns of `AdminUserMixin`.
+    role: str | None = None
+    """One role, or several separated by commas."""
+    banned: bool | None = None
+    ban_reason: str | None = None
+    ban_expires: UTCDatetime | None = None
+
+    @model_serializer(mode="wrap")
+    def _leave_out_admin_fields(self, handler: SerializerFunctionWrapHandler):
+        # Without an annotation, so that the schema stays that of the model.
+        data = handler(self)
+        if not self._has_admin_fields():
+            for name in (*_ADMIN_FIELDS, "banReason", "banExpires"):
+                data.pop(name, None)
+        return data
+
+    def _has_admin_fields(self) -> bool:
+        return self.role is not None or self.banned is not None
+
+    def to_record(self) -> dict[str, object]:
+        record = super().to_record()
+        if not self._has_admin_fields():  # The table has no columns for them.
+            for name in _ADMIN_FIELDS:
+                del record[name]
+        return record
+
+    @property
+    def is_banned(self) -> bool:
+        """Whether a ban is in force now."""
+        return bool(self.banned) and (self.ban_expires is None or self.ban_expires > _now())
+
+    def has_role(self, *roles: str) -> bool:
+        """Whether the user has any of these roles."""
+        return bool(self.role) and not set(roles).isdisjoint((self.role or "").split(","))
 
 
 class Session(_CoreModel):

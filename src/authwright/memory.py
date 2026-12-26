@@ -24,6 +24,7 @@ _FIELDS: dict[str, frozenset[str]] = {
     "api_key": frozenset(ApiKey.model_fields),
     "rate_limit": frozenset({"id", "key", "count", "last_request"}),
 }
+_ADMIN_FIELDS = frozenset({"role", "banned", "ban_reason", "ban_expires"})
 _UNIQUE_FIELDS = {
     "user": ("id", "email"),
     "session": ("id", "token"),
@@ -110,7 +111,12 @@ class _MemoryOperations:
     async def create(self, model: str, data: Mapping[str, object]) -> Record:
         await self._ready()
         rows = self._rows(model, *data)
-        row: Record = {field: None for field in self._fields[model]}
+        row: Record = {
+            field: None
+            for field in self._fields[model]
+            # A user has these only if they were given, like the columns of `AdminUserMixin`.
+            if model != "user" or field not in _ADMIN_FIELDS
+        }
         self._write(model, [row], data)
         rows.append(row)
         return row.copy()

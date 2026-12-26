@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from authwright._ids import generate_id
 from authwright.adapter import Operations, SortBy, Where
+from authwright.bans import refuse_banned_user
 from authwright.email_change_links import revoke_email_change_links
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
@@ -28,7 +29,11 @@ async def start_session(ctx: RequestContext, user_id: str, *, remember: bool) ->
 async def create_session(
     ctx: RequestContext, operations: Operations, user_id: str, *, remember: bool
 ) -> Session:
-    """Save a session. Set its cookies only once the transaction, if any, is committed."""
+    """Save a session. Set its cookies only once the transaction, if any, is committed.
+
+    Raise `APIError` 403 if the user is banned. Every way of signing in ends here.
+    """
+    await refuse_banned_user(operations, user_id)
     expires_in = ctx.auth.session.expires_in if remember else _NOT_REMEMBERED_EXPIRES_IN
     session = Session(
         user_id=user_id,
@@ -74,7 +79,10 @@ async def _find_session(ctx: RequestContext) -> AuthSession | None:
     user = await ctx.auth.adapter.find_one("user", [Where("id", str(session["user_id"]))])
     if user is None:
         return None
-    return AuthSession(session=Session.model_validate(session), user=User.model_validate(user))
+    found = User.model_validate(user)
+    if found.is_banned:
+        return None
+    return AuthSession(session=Session.model_validate(session), user=found)
 
 
 def _is_expired(session: Session) -> bool:

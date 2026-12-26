@@ -14,7 +14,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from authwright import Auth, EmailPassword, RateLimitOptions, User
+from authwright import Admin, Auth, EmailPassword, RateLimitOptions, User
 from authwright.adapter import Adapter, Where
 from authwright.google import Google
 from authwright.http import AuthRequest, AuthResponse
@@ -92,6 +92,7 @@ class App:
         adapter: Adapter | None = None,
         *,
         rate_limit: RateLimitOptions | None = None,
+        admin: Admin | None = None,
         **google: Any,
     ) -> None:
         self.adapter = adapter or MemoryAdapter()
@@ -107,6 +108,7 @@ class App:
             email_password=EmailPassword(),
             social_providers=[self.provider],
             trusted_origins=[APP],
+            admin=admin,
             rate_limit=rate_limit or RateLimitOptions(enabled=False),
         )
         self.cookies: dict[str, str] = {}
@@ -617,3 +619,33 @@ def test_a_provider_is_listed_once() -> None:
             adapter=MemoryAdapter(),
             social_providers=[google, google],
         )
+
+
+async def test_a_new_google_user_has_the_default_role() -> None:
+    app = App(admin=Admin())
+    await app.sign_in()
+    [user] = await app.users()
+    assert (user.role, user.banned) == ("user", False)
+
+
+async def test_a_banned_user_cannot_sign_in_with_google() -> None:
+    app = App(admin=Admin())
+    await app.sign_in()
+    [user] = await app.users()
+    assert await app.auth.ban_user(user.id)
+    app.cookies.clear()
+
+    assert await app.sign_in() == "/?error=banned"
+
+    assert not app.signed_in
+    assert await app.adapter.count("session") == 0
+
+
+async def test_google_is_not_linked_to_a_banned_user() -> None:
+    app = App(admin=Admin())
+    user_id = await add_user(app, verified=True)
+    assert await app.auth.ban_user(user_id)
+
+    assert await app.sign_in() == "/?error=banned"
+
+    assert [item["provider_id"] for item in await app.accounts()] == ["credential"]

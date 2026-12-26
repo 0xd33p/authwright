@@ -203,7 +203,7 @@ authwright must not be used in production before M2 is complete.
 
 ## Plugins
 
-Plugins are implemented in M4. [API keys](api-keys.md) are built in until then. The core is structured for them now: built-in endpoints use the same `Endpoint` type that plugins will use.
+Plugins are implemented in M4. [API keys](api-keys.md) and [roles and bans](roles-and-bans.md) are built in until then. The core is structured for them now: built-in endpoints use the same `Endpoint` type that plugins will use.
 
 | A plugin can provide | Upstream equivalent |
 | -- | -- |
