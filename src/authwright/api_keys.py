@@ -19,9 +19,9 @@ from authwright._ids import generate_id
 from authwright.adapter import Adapter, SortBy, Where
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
-from authwright.models import ApiKey, ApiKeyUser, AuthSession, User
+from authwright.models import ApiKey, ApiKeyUser, User
 from authwright.options import ApiKeys, RateLimitRule
-from authwright.sessions import require_session
+from authwright.sessions import require_fresh_session, require_session
 
 _KEY_LENGTH = 64
 _ALPHABET = string.ascii_letters
@@ -143,12 +143,6 @@ def _options(ctx: RequestContext) -> ApiKeys:
     return options
 
 
-def _require_fresh(ctx: RequestContext, current: AuthSession) -> None:
-    fresh_age = ctx.auth.session.fresh_age
-    if fresh_age and datetime.now(UTC) - current.session.created_at >= fresh_age:
-        raise APIError(403, "SESSION_NOT_FRESH", "Session is not fresh")
-
-
 def _check_name(name: str) -> None:
     if not 1 <= len(name) <= _MAX_NAME_LENGTH:
         raise APIError(
@@ -226,7 +220,7 @@ async def _create(ctx: RequestContext) -> dict[str, object]:
     _refuse_server_only(ctx)
     body = ctx.parse_body(CreateApiKeyBody)
     current = await require_session(ctx)
-    _require_fresh(ctx, current)
+    require_fresh_session(ctx, current)
     options = _options(ctx)
     _check_config(body.config_id)
     if body.name is not None:
@@ -334,7 +328,7 @@ async def _update(ctx: RequestContext) -> dict[str, object]:
         changes["expires_at"] = None if body.expires_in is None else _expiry(body.expires_in)
     # Turning a key on or making it last longer is like making a new one.
     if body.enabled or "expires_at" in changes:
-        _require_fresh(ctx, current)
+        require_fresh_session(ctx, current)
     key = await _own_key(ctx, current.user.id, body.key_id)
     if not changes:
         raise APIError(400, "NO_VALUES_TO_UPDATE", "No values to update.")

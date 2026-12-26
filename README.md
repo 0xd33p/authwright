@@ -31,7 +31,7 @@ Then:
 2. Mount the routes and protect your own, as below. The [example application](https://github.com/0xd33p/authwright/blob/main/examples/fastapi-app/README.md) is a complete version
 3. Behind a proxy, read [Rate limiting](https://github.com/0xd33p/authwright/blob/main/docs/rate-limiting.md#behind-a-proxy). If your frontend has another origin, read [Cross-site requests](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md)
 
-More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md), [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md) (GitHub is not yet released), [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md) and [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md).
+More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md), [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md) (GitHub is not yet released), [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md), [Roles and bans](https://github.com/0xd33p/authwright/blob/main/docs/roles-and-bans.md) and [Linked accounts](https://github.com/0xd33p/authwright/blob/main/docs/accounts.md) (not yet released).
 
 ```python
 import os

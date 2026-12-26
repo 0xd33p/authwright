@@ -456,7 +456,7 @@ async def test_split_cookie_headers_are_joined(client: AsyncClient) -> None:
 async def test_routes_are_documented(client: AsyncClient) -> None:
     paths = (await client.get("/openapi.json")).json()["paths"]
 
-    assert len([path for path in paths if path.startswith("/api/auth/")]) == 21
+    assert len([path for path in paths if path.startswith("/api/auth/")]) == 24
     content = paths[SIGN_UP]["post"]["requestBody"]["content"]
     schema = content["application/json"]["schema"]
     assert set(schema["properties"]) == {

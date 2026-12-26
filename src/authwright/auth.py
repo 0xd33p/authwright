@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from pydantic_core import to_json
 
 from authwright import admin as admin_actions
+from authwright.accounts import ACCOUNT_ENDPOINTS
 from authwright.adapter import Adapter, Where
 from authwright.admin import ADMIN_ENDPOINTS
 from authwright.api_keys import (
@@ -152,6 +153,7 @@ class Auth:
             *USER_ENDPOINTS,
             *DELETE_USER_ENDPOINTS,
             *SOCIAL_ENDPOINTS,
+            *ACCOUNT_ENDPOINTS,
             *(API_KEY_ENDPOINTS if api_keys else ()),
             *(ADMIN_ENDPOINTS if admin else ()),
         )

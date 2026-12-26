@@ -7,6 +7,7 @@ Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a rele
 ### Added
 
 - Sign-in with GitHub: `authwright[github]`, see [Sign-in with Google and GitHub](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md). It has not been tried against real GitHub
+- List, link and unlink the ways a user signs in: `/list-accounts`, `/link-social` and `/unlink-account`, see [Linked accounts](https://github.com/0xd33p/authwright/blob/main/docs/accounts.md)
 
 ## 0.1.0a3 (2026-12-26)
 

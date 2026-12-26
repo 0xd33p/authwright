@@ -89,6 +89,13 @@ def _is_expired(session: Session) -> bool:
     return session.expires_at <= datetime.now(UTC)
 
 
+def require_fresh_session(ctx: RequestContext, current: AuthSession) -> None:
+    """For changes that give access: the user has to have signed in recently."""
+    fresh_age = ctx.auth.session.fresh_age
+    if fresh_age and datetime.now(UTC) - current.session.created_at >= fresh_age:
+        raise APIError(403, "SESSION_NOT_FRESH", "Session is not fresh")
+
+
 async def require_session(ctx: RequestContext) -> AuthSession:
     current = await read_session(ctx)
     if current is None:
