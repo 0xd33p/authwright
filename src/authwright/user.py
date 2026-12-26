@@ -6,6 +6,7 @@ from typing import Annotated, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from authwright.adapter import Where
+from authwright.email_change_links import create_email_change_link
 from authwright.email_verification import (
     CONFIRM_OLD_ADDRESS,
     create_verification_token,
@@ -61,11 +62,16 @@ async def _change_email(ctx: RequestContext) -> dict[str, bool]:
     if verification is None:
         raise APIError(400, "VERIFICATION_EMAIL_NOT_ENABLED", "Verification email isn't enabled")
 
+    # Recorded before the response, so that whatever ends links later also ends this one.
+    # Recorded for a taken address too, so that both answers take as long.
+    link_id = await create_email_change_link(ctx.auth.adapter, user.id, verification.expires_in)
     # A taken address gets the same answer, and no email.
     if await ctx.auth.adapter.find_one("user", [Where("email", new_email)]) is None:
         send = options.send_confirmation
         if send is None or not user.email_verified:
-            send_new_address_after_response(ctx, verification, user, new_email, body.callback_url)
+            send_new_address_after_response(
+                ctx, verification, user, new_email, body.callback_url, link_id=link_id
+            )
         else:
             # The owner of the current address agrees before the new one is asked.
             async def ask_the_owner() -> None:
@@ -75,6 +81,7 @@ async def _change_email(ctx: RequestContext) -> dict[str, bool]:
                     verification,
                     update_to=new_email,
                     request_type=CONFIRM_OLD_ADDRESS,
+                    link_id=link_id,
                 )
                 url = verification_link(ctx, token, body.callback_url)
                 await send(

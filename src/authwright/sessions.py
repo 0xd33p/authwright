@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from authwright._ids import generate_id
 from authwright.adapter import Operations, SortBy, Where
+from authwright.email_change_links import revoke_email_change_links
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
 from authwright.models import MAX_USER_AGENT_LENGTH, AuthSession, Session, User
@@ -157,9 +158,11 @@ async def _revoke_session(ctx: RequestContext) -> dict[str, bool]:
     token = ctx.parse_body(RevokeSessionBody).token
     current = await require_session(ctx)
     # The answer is the same when nothing matches, so it does not reveal that a token exists.
-    await ctx.auth.adapter.delete(
-        "session", [Where("token", token), Where("user_id", current.user.id)]
-    )
+    async with ctx.auth.adapter.transaction() as transaction:
+        await revoke_email_change_links(transaction, current.user.id)
+        await transaction.delete(
+            "session", [Where("token", token), Where("user_id", current.user.id)]
+        )
     if token == current.session.token:
         clear_session_cookies(ctx)
     return {"status": True}
@@ -167,17 +170,21 @@ async def _revoke_session(ctx: RequestContext) -> dict[str, bool]:
 
 async def _revoke_sessions(ctx: RequestContext) -> dict[str, bool]:
     current = await require_session(ctx)
-    await ctx.auth.adapter.delete_many("session", [Where("user_id", current.user.id)])
+    async with ctx.auth.adapter.transaction() as transaction:
+        await revoke_email_change_links(transaction, current.user.id)
+        await transaction.delete_many("session", [Where("user_id", current.user.id)])
     clear_session_cookies(ctx)
     return {"status": True}
 
 
 async def _revoke_other_sessions(ctx: RequestContext) -> dict[str, bool]:
     current = await require_session(ctx)
-    await ctx.auth.adapter.delete_many(
-        "session",
-        [Where("user_id", current.user.id), Where("token", current.session.token, "ne")],
-    )
+    async with ctx.auth.adapter.transaction() as transaction:
+        await revoke_email_change_links(transaction, current.user.id)
+        await transaction.delete_many(
+            "session",
+            [Where("user_id", current.user.id), Where("token", current.session.token, "ne")],
+        )
     return {"status": True}
 
 

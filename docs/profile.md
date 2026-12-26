@@ -37,6 +37,14 @@ await client.changeEmail({ newEmail, callbackURL: "/settings" });
 
 The address changes only when the link sent to the **new** address is opened.
 
+Each link works once. These also end every pending link:
+
+- resetting or changing the password
+- `POST /revoke-session`, `/revoke-sessions` or `/revoke-other-sessions`
+- changing the address or deleting the account
+
+Signing out does not. If you delete sessions or set passwords in your own code, delete the rows of the `verification` table whose `identifier` is `change-email:<user id>` too.
+
 | Current address | `send_confirmation` | What happens |
 | -- | -- | -- |
 | Verified | Set | The current address agrees first, then the new one is verified |

@@ -57,7 +57,7 @@ For a signed-out caller, the first route answers the same whether or not the acc
 
 The second route redirects to `callbackURL`, which must be a path or a [trusted origin](cross-site-requests.md). If the token is bad, it adds `error=TOKEN_EXPIRED`, `INVALID_TOKEN` or `USER_NOT_FOUND`.
 
-The token is a signed JWT, as in better-auth. It is not stored, so it works until it expires, but it verifies an address only once.
+The token is a signed JWT, as in better-auth. It is not stored, so it works until it expires, but it verifies an address only once. Links that change an address are different: they also need a record on the server, so they can be ended early. See [Profile and account](profile.md#a-new-email-address).
 
 ## When email is sent
 

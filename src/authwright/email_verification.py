@@ -8,6 +8,11 @@ import jwt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from authwright.adapter import UniqueViolationError, Where
+from authwright.email_change_links import (
+    consume_email_change_link,
+    create_email_change_link,
+    revoke_email_change_links,
+)
 from authwright.emails import Email, encode_uri_component
 from authwright.endpoints import Endpoint, Redirect, RequestContext
 from authwright.http import APIError
@@ -30,16 +35,18 @@ def create_verification_token(
     *,
     update_to: str | None = None,
     request_type: str | None = None,
+    link_id: str | None = None,
 ) -> str:
     """Return a token in the format of better-auth.
 
-    With `update_to`, the token is for moving `user` to that address.
+    With `update_to`, the token is for moving `user` to that address. It needs the
+    `link_id` of its record.
     """
     now = int(datetime.now(UTC).timestamp())
     expires_at = now + int(options.expires_in.total_seconds())
     claims: dict[str, object] = {"email": user.email, "userId": user.id}
     if update_to is not None:
-        claims |= {"updateTo": update_to, "requestType": request_type}
+        claims |= {"updateTo": update_to, "requestType": request_type, "jti": link_id}
     claims |= {"iat": now, "exp": expires_at}
     # Untyped only for keys of algorithms that are not used here.
     return jwt.encode(claims, secret, algorithm=_ALGORITHM)  # pyright: ignore[reportUnknownMemberType]
@@ -52,6 +59,7 @@ class _Claims(BaseModel):
     user_id: Annotated[str | None, Field(alias="userId")] = None
     update_to: Annotated[Email | None, Field(alias="updateTo")] = None
     request_type: Annotated[str | None, Field(alias="requestType")] = None
+    link_id: Annotated[str | None, Field(alias="jti")] = None
 
 
 def send_after_response(
@@ -66,7 +74,13 @@ def send_after_response(
 
 
 def send_new_address_after_response(
-    ctx: RequestContext, options: EmailVerification, user: User, new_email: str, callback_url: str
+    ctx: RequestContext,
+    options: EmailVerification,
+    user: User,
+    new_email: str,
+    callback_url: str,
+    *,
+    link_id: str,
 ) -> None:
     """Ask `new_email` to confirm that `user` may move to it."""
 
@@ -77,6 +91,7 @@ def send_new_address_after_response(
             options,
             update_to=new_email,
             request_type=_VERIFY_NEW_ADDRESS,
+            link_id=link_id,
         )
         recipient = user.model_copy(update={"email": new_email})
         url = verification_link(ctx, token, callback_url)
@@ -143,7 +158,7 @@ async def _change_address(
     """Handle a token from `POST /change-email`."""
     if claims.request_type not in (CONFIRM_OLD_ADDRESS, _VERIFY_NEW_ADDRESS):
         return fail("INVALID_TOKEN", "Invalid token")
-    if claims.user_id is None:
+    if claims.user_id is None or claims.link_id is None:
         return fail("INVALID_TOKEN", "Invalid token")
     record = await ctx.auth.adapter.find_one("user", [Where("id", claims.user_id)])
     if record is None:
@@ -161,11 +176,20 @@ async def _change_address(
     if claims.request_type == CONFIRM_OLD_ADDRESS:
         if options is None:
             return fail("INVALID_TOKEN", "Invalid token")
-        send_new_address_after_response(ctx, options, user, new_email, callback_url)
+        # One link is used up and the next one is recorded in the same step.
+        async with ctx.auth.adapter.transaction() as transaction:
+            if not await consume_email_change_link(transaction, user.id, claims.link_id):
+                return fail("INVALID_TOKEN", "Invalid token")
+            link_id = await create_email_change_link(transaction, user.id, options.expires_in)
+        send_new_address_after_response(
+            ctx, options, user, new_email, callback_url, link_id=link_id
+        )
         return Redirect(callback_url) if callback_url else {"status": True}
 
     try:
         async with ctx.auth.adapter.transaction() as transaction:
+            if not await consume_email_change_link(transaction, user.id, claims.link_id):
+                return fail("INVALID_TOKEN", "Invalid token")
             updated = await transaction.update(
                 "user",
                 [Where("id", user.id), Where("email", email)],
@@ -173,6 +197,7 @@ async def _change_address(
             )
             # Password reset links that went to the old address stop working.
             await transaction.delete_many("verification", [Where("value", user.id)])
+            await revoke_email_change_links(transaction, user.id)
     except UniqueViolationError:  # Another account took the address in the meantime.
         return fail(
             "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "User already exists. Use another email."
