@@ -16,6 +16,7 @@ from sqlalchemy.orm import DeclarativeBase
 from authwright import (
     Auth,
     AuthSession,
+    ChangeEmail,
     EmailPassword,
     EmailVerification,
     PasswordResetEmail,
@@ -79,6 +80,7 @@ auth = FastAPIAuth(
             account=AccountTable,
             verification=VerificationTable,
         ),
+        change_email=ChangeEmail(),
         email_password=EmailPassword(
             send_reset_password=send_reset_password, revoke_sessions_on_password_reset=True
         ),

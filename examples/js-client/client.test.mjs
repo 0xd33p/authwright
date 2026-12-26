@@ -243,3 +243,22 @@ test("a signed-in user can change the password", async () => {
   assert.equal(await protectedStatus(), 200);
   assert.equal((await client.listSessions()).data.length, 1);
 });
+
+test("the profile and the email address can be changed", async () => {
+  assert.equal((await client.updateUser({ name: "Ada Lovelace" })).error, null);
+  assert.equal((await client.getSession()).data.user.name, "Ada Lovelace");
+
+  const newEmail = "ada@new.example.com";
+  assert.equal((await client.changeEmail({ newEmail, callbackURL: "/done" })).error, null);
+  let link;
+  for (let attempt = 0; attempt < 100 && !link; attempt++) {
+    link = log.match(/Verify ada@new\.example\.com: (\S+)/)?.[1];
+    if (!link) await sleep(20);
+  }
+  assert.ok(link, log);
+  assert.equal((await client.getSession()).data.user.email, user.email);
+
+  const opened = await fetch(link, { redirect: "manual" });
+  assert.equal(opened.headers.get("location"), "/done");
+  assert.equal((await client.getSession()).data.user.email, newEmail);
+});

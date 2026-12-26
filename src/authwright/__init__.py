@@ -5,6 +5,8 @@ from importlib.metadata import version
 from authwright.auth import Auth
 from authwright.models import Account, AuthSession, Session, User, Verification
 from authwright.options import (
+    ChangeEmail,
+    ChangeEmailConfirmation,
     EmailPassword,
     EmailVerification,
     PasswordResetEmail,
@@ -21,6 +23,8 @@ __all__ = [
     "Account",
     "Auth",
     "AuthSession",
+    "ChangeEmail",
+    "ChangeEmailConfirmation",
     "EmailPassword",
     "EmailVerification",
     "PasswordHasher",
