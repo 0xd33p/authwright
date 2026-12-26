@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "authwright"
 version = "0.1.0a1"
-description = "Unofficial Python port of better-auth, with first-class FastAPI support."
+description = "Standalone auth package for FastAPI, modeled on better-auth (unofficial)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
