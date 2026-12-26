@@ -56,6 +56,7 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Limit per account | None | 10 wrong passwords in 15 minutes, apart for browsers that have used the password | Guessing from many addresses |
 | Limit per recipient | None | 5 emails of one kind an hour to an address | Flooding a mailbox |
 | `known_device` cookie | None | Set after a right password | So that the limit per account does not lock the owner out |
+| Cookie names | `__Secure-` on HTTPS | The same, or `__Host-` with `host_prefixed_cookies` | A sibling subdomain cannot set a `__Host-` cookie |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

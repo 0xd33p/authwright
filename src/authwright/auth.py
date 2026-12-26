@@ -67,6 +67,7 @@ class Auth:
     """Configuration and request handling, independent of any web framework.
 
     `base_url` is the public origin of the API. Cookies are `Secure` if it uses HTTPS.
+    `host_prefixed_cookies` names them `__Host-`, so that other subdomains cannot set them.
     Email and password sign-in is off unless `email_password` is set. `social_providers` lists
     services such as Google that users can sign in with. `api_keys` lets users create keys for
     scripts and other programs.
@@ -84,6 +85,7 @@ class Auth:
         adapter: Adapter,
         base_path: str = "/api/auth",
         cookie_prefix: str = "better-auth",
+        host_prefixed_cookies: bool = False,
         email_password: EmailPassword | None = None,
         email_verification: EmailVerification | None = None,
         change_email: ChangeEmail | None = None,
@@ -118,7 +120,10 @@ class Auth:
         self.context = AuthContext(
             adapter=adapter,
             cookies=CookieSettings(
-                secret=secret, prefix=cookie_prefix, secure=url.scheme == "https"
+                secret=secret,
+                prefix=cookie_prefix,
+                secure=url.scheme == "https",
+                host_only=host_prefixed_cookies,
             ),
             session=session or SessionOptions(),
             email_password=email_password,

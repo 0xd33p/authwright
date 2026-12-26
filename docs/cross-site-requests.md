@@ -49,3 +49,18 @@ It also checks WebSocket connections, which any site can open:
 @app.websocket("/live", dependencies=[Depends(auth.require_trusted_origin)])
 async def live(websocket: WebSocket): ...
 ```
+
+## Other subdomains
+
+A browser lets any subdomain set cookies for the whole domain. If you do not control every subdomain of your domain, such as `app.example.com` next to a site that someone else runs on `example.com` or `blog.example.com`, turn on host-prefixed cookies:
+
+```python
+auth = Auth(..., base_url="https://app.example.com", host_prefixed_cookies=True)
+```
+
+Every authwright cookie is then named `__Host-…`, which a browser accepts only from that exact host, over HTTPS. Without it, a sibling subdomain can put its own session cookie in your visitor's browser, and the visitor then acts in an account that is not theirs. Origin checks do not stop this. It is not yet released.
+
+- It is off by default, because better-auth uses the `__Secure-` names and changing them signs everyone out.
+- It needs an `https` `base_url`, so keep it off in local development over `http`.
+- Code that reads the cookie by name, such as `getSessionCookie` in a better-auth front end, has to look for the new name. The better-auth client does not read cookies.
+- The cookie belongs to the host of the API. A page on another subdomain cannot read it.

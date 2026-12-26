@@ -4,6 +4,10 @@ Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a rele
 
 ## Unreleased
 
+### Added
+
+- `Auth(host_prefixed_cookies=True)` names the cookies `__Host-`, so that other subdomains cannot set them. Recommended if you do not control every subdomain. Turning it on signs everyone out. See [Other subdomains](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md#other-subdomains)
+
 ### Changed
 
 - **Wrong passwords are limited per account too**, 10 in 15 minutes, and emails per recipient, 5 of one kind an hour. A browser that has used the password is counted apart, so its owner is not locked out. See [Rate limiting](https://github.com/0xd33p/authwright/blob/main/docs/rate-limiting.md#limits-per-account-and-per-recipient)
