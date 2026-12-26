@@ -7,7 +7,9 @@ A browser sends your cookies with requests that other sites make it send. authwr
 The origin of `base_url` is always trusted. List other sites, such as a frontend on its own host:
 
 ```python
-Auth(
+from authwright import Auth
+
+auth = Auth(
     ...,
     trusted_origins=["https://app.example.com", "https://*.preview.example.com"],
 )
@@ -39,14 +41,24 @@ This setting does not send CORS headers. A frontend on another origin also needs
 The checks above cover the authentication routes only. `SameSite=Lax` cookies do not stop requests from sibling subdomains, so add the check to routes that change data:
 
 ```python
-@app.post("/things", dependencies=[Depends(auth.require_trusted_origin)])
+from fastapi import Depends
+
+from authwright.fastapi import FastAPIAuth
+
+fastapi_auth = FastAPIAuth(auth)
+
+
+@app.post("/things", dependencies=[Depends(fastapi_auth.require_trusted_origin)])
 async def create_thing(): ...
 ```
 
 It also checks WebSocket connections, which any site can open:
 
 ```python
-@app.websocket("/live", dependencies=[Depends(auth.require_trusted_origin)])
+from fastapi import WebSocket
+
+
+@app.websocket("/live", dependencies=[Depends(fastapi_auth.require_trusted_origin)])
 async def live(websocket: WebSocket): ...
 ```
 

@@ -65,6 +65,10 @@ Email and password sign-in is off unless `email_password` is set. Invalid config
 Session lifetimes can be changed. These are the defaults:
 
 ```python
+from datetime import timedelta
+
+from authwright import Auth, SessionOptions
+
 Auth(
     ...,
     session=SessionOptions(
