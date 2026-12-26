@@ -7,6 +7,7 @@ from authwright.models import Account, AuthSession, Session, User, Verification
 from authwright.options import (
     EmailPassword,
     EmailVerification,
+    PasswordResetEmail,
     RateLimitOptions,
     RateLimitRule,
     SessionOptions,
@@ -23,6 +24,7 @@ __all__ = [
     "EmailPassword",
     "EmailVerification",
     "PasswordHasher",
+    "PasswordResetEmail",
     "RateLimitOptions",
     "RateLimitRule",
     "ScryptHasher",

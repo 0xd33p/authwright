@@ -29,6 +29,17 @@ class SessionOptions:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PasswordResetEmail:
+    """What to put in the email that lets a user set a new password."""
+
+    user: User
+    url: str = field(repr=False)
+    """The link to send. It leads to the `redirectTo` page with the token."""
+    token: str = field(repr=False)
+    """The token in the link, to build a link of your own."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class EmailPassword:
     """Turns on sign-up and sign-in with an email address and a password."""
 
@@ -42,12 +53,20 @@ class EmailPassword:
     the same way when the address is taken."""
     on_existing_user_sign_up: Callable[[User], Awaitable[None]] | None = None
     """With required verification, called when someone signs up with a taken address."""
+    send_reset_password: Callable[[PasswordResetEmail], Awaitable[None]] | None = None
+    """Sends the email with the link to set a new password. Password reset is off without it."""
+    reset_password_token_expires_in: timedelta = timedelta(hours=1)
+    revoke_sessions_on_password_reset: bool = False
+    """Sign the user out everywhere after a reset."""
+    on_password_reset: Callable[[User], Awaitable[None]] | None = None
 
     def __post_init__(self) -> None:
         if not 1 <= self.min_password_length <= self.max_password_length:
             raise ValueError(
                 "Password lengths must be at least 1, and the minimum must not be higher"
             )
+        if self.reset_password_token_expires_in < timedelta(seconds=1):
+            raise ValueError("reset_password_token_expires_in must be at least 1 second")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

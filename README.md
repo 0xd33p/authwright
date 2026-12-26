@@ -3,7 +3,7 @@
 Authentication for Python, ported from [better-auth](https://github.com/better-auth/better-auth), with first-class FastAPI support.
 
 > [!WARNING]
-> authwright is in early development. Email and password sign-in and email verification work, but password reset is missing. Do not use it in production yet. Behind a proxy, read [Rate limiting](docs/rate-limiting.md#behind-a-proxy).
+> authwright is in early development. Email and password sign-in, email verification and password reset work, but account management is not complete. Do not use it in production yet. Behind a proxy, read [Rate limiting](docs/rate-limiting.md#behind-a-proxy).
 
 authwright is an unofficial project. It is not affiliated with or endorsed by the better-auth team.
 
@@ -15,7 +15,7 @@ authwright is not on PyPI yet. To try it, run the [example application](examples
 pip install "authwright[fastapi,sqlalchemy] @ git+https://github.com/0xd33p/authwright"
 ```
 
-Add your SQLAlchemy models as described in [Using SQLAlchemy](docs/sqlalchemy.md). If your frontend has another origin, read [Cross-site requests](docs/cross-site-requests.md). To verify addresses, read [Email verification](docs/email-verification.md). Then mount the routes and protect your own:
+Add your SQLAlchemy models as described in [Using SQLAlchemy](docs/sqlalchemy.md). If your frontend has another origin, read [Cross-site requests](docs/cross-site-requests.md). To verify addresses, read [Email verification](docs/email-verification.md). For forgotten passwords, read [Password reset](docs/password-reset.md). Then mount the routes and protect your own:
 
 ```python
 auth = FastAPIAuth(

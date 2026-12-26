@@ -63,6 +63,8 @@ Sign in again:
 curl -c cookies.txt -H 'Content-Type: application/json' -d '{"email":"ada@example.com","password":"password123"}' http://localhost:8000/api/auth/sign-in/email
 ```
 
+The application also prints password reset links. Ask for one with `POST /api/auth/request-password-reset`.
+
 Interactive API documentation is at <http://localhost:8000/docs>. Open it with `localhost`, not `127.0.0.1`, so that it matches `BASE_URL`.
 
 ## Settings

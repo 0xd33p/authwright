@@ -29,7 +29,7 @@ class FastAPIAuth:
                 endpoint.path,
                 self._route(endpoint),
                 methods=[endpoint.method],
-                name=endpoint.path.strip("/").replace("/", "-"),
+                name=endpoint.path.strip("/").replace("/", "-").replace("{", "").replace("}", ""),
                 response_class=Response,
                 openapi_extra=_openapi(endpoint),
             )
@@ -61,9 +61,10 @@ class FastAPIAuth:
 
     def _route(self, endpoint: Endpoint) -> Callable[[Request], Awaitable[Response]]:
         # Built from the endpoint, so it also works in an application with a path prefix.
-        path = f"{self._auth.base_path}{endpoint.path}"
+        template = f"{self._auth.base_path}{endpoint.path}"
 
         async def route(request: Request) -> Response:
+            path = template.format(**request.path_params)
             result = await self._auth.handle(
                 _convert_request(request, path=path, body=await request.body())
             )
@@ -97,7 +98,15 @@ def _convert_request(
 
 
 def _openapi(endpoint: Endpoint) -> dict[str, Any] | None:
-    if endpoint.body is None:
-        return None
-    schema = endpoint.body.model_json_schema()
-    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
+    result: dict[str, Any] = {}
+    parameters = [
+        {"name": part[1:-1], "in": "path", "required": True, "schema": {"type": "string"}}
+        for part in endpoint.path.split("/")
+        if part.startswith("{")
+    ]
+    if parameters:
+        result["parameters"] = parameters
+    if endpoint.body is not None:
+        content = {"application/json": {"schema": endpoint.body.model_json_schema()}}
+        result["requestBody"] = {"required": True, "content": content}
+    return result or None
