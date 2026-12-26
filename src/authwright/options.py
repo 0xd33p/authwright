@@ -1,5 +1,6 @@
 """Options accepted by `Auth`."""
 
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -154,6 +155,28 @@ class RateLimitRule:
     def __post_init__(self) -> None:
         if self.window < timedelta(milliseconds=1) or self.max < 1:
             raise ValueError("A rate limit needs a positive window and a max of at least 1")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ApiKeys:
+    """Turns on API keys. The adapter needs an `api_key` model."""
+
+    default_prefix: str = ""
+    """Put in front of every key, such as `myapp_`, so that a leaked key can be recognized."""
+    default_expires_in: timedelta | None = None
+    """How long a key works when the client does not say. `None` means until deleted."""
+    rate_limit: RateLimitRule | None = field(
+        default_factory=lambda: RateLimitRule(window=timedelta(days=1), max=10)
+    )
+    """What a new key may do. The default, 10 requests a day, is that of better-auth.
+    `None` means no limit."""
+    require_name: bool = False
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{0,32}", self.default_prefix):
+            raise ValueError("default_prefix may hold up to 32 letters, digits, _ and -")
+        if self.default_expires_in is not None and self.default_expires_in <= timedelta(0):
+            raise ValueError("default_expires_in must be positive")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

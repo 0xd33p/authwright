@@ -3,9 +3,18 @@
 from importlib.metadata import version
 
 from authwright.auth import Auth
-from authwright.models import Account, AuthSession, Session, User, Verification
+from authwright.models import (
+    Account,
+    ApiKey,
+    ApiKeyUser,
+    AuthSession,
+    Session,
+    User,
+    Verification,
+)
 from authwright.options import (
     AccountDeletionEmail,
+    ApiKeys,
     ChangeEmail,
     ChangeEmailConfirmation,
     DeleteUser,
@@ -25,6 +34,9 @@ __version__ = version("authwright")
 __all__ = [
     "Account",
     "AccountDeletionEmail",
+    "ApiKey",
+    "ApiKeyUser",
+    "ApiKeys",
     "Auth",
     "AuthSession",
     "ChangeEmail",

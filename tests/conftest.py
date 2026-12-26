@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from test_sqlalchemy import (
     POSTGRESQL_URL,
     AccountModel,
+    ApiKeyModel,
     Base,
     RateLimitModel,
     SessionModel,
@@ -39,6 +40,7 @@ async def adapter(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncGenera
         account=AccountModel,
         verification=VerificationModel,
         rate_limit=RateLimitModel,
+        api_key=ApiKeyModel,
     )
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)

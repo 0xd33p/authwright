@@ -6,6 +6,7 @@ Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a rele
 
 ### Added
 
+- API keys for scripts and other programs: `ApiKeys`, the `/api-key/*` routes and `require_api_key`, see [API keys](https://github.com/0xd33p/authwright/blob/main/docs/api-keys.md). Needs a new `api_key` table
 - Sign-in with Google, with account linking by verified email address: `authwright[google]`, see [Sign-in with Google](https://github.com/0xd33p/authwright/blob/main/docs/social-sign-in.md)
 
 ## 0.1.0a1 (2026-12-26)

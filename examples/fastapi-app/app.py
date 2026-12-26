@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from authwright import (
+    ApiKeys,
+    ApiKeyUser,
     Auth,
     AuthSession,
     ChangeEmail,
@@ -29,6 +31,7 @@ from authwright.fastapi import FastAPIAuth
 from authwright.google import Google
 from authwright.sqlalchemy import (
     AccountMixin,
+    ApiKeyMixin,
     SessionMixin,
     SQLAlchemyAdapter,
     UserMixin,
@@ -49,6 +52,9 @@ class AccountTable(AccountMixin, Base): ...
 
 
 class VerificationTable(VerificationMixin, Base): ...
+
+
+class ApiKeyTable(ApiKeyMixin, Base): ...
 
 
 engine = create_async_engine(
@@ -92,8 +98,10 @@ auth = FastAPIAuth(
             session=SessionTable,
             account=AccountTable,
             verification=VerificationTable,
+            api_key=ApiKeyTable,
         ),
         social_providers=social_providers,
+        api_keys=ApiKeys(default_prefix="example_"),
         change_email=ChangeEmail(),
         delete_user=DeleteUser(),
         email_password=EmailPassword(
@@ -122,4 +130,10 @@ app.include_router(auth.router)
 @app.get("/me")
 async def me(current: Annotated[AuthSession, Depends(auth.require_session)]) -> User:
     """A route that only signed-in users can call."""
+    return current.user
+
+
+@app.get("/api/v1/me")
+async def me_by_key(current: Annotated[ApiKeyUser, Depends(auth.require_api_key)]) -> User:
+    """A route that programs call with `Authorization: Bearer <key>`."""
     return current.user

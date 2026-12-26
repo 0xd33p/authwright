@@ -120,6 +120,8 @@ async def _delete(ctx: RequestContext, options: DeleteUser, user: User) -> None:
         await transaction.delete_many("account", [Where("user_id", user.id)])
         await transaction.delete_many("verification", [Where("value", user.id)])
         await revoke_email_change_links(transaction, user.id)
+        if ctx.auth.api_keys is not None:
+            await transaction.delete_many("api_key", [Where("reference_id", user.id)])
         deleted = await transaction.delete_many("user", [Where("id", user.id)])
     clear_session_cookies(ctx)
     # Another request may have deleted the user first.
