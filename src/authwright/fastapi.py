@@ -1,6 +1,7 @@
 """FastAPI integration."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -8,7 +9,7 @@ from fastapi.requests import HTTPConnection
 
 from authwright.auth import Auth
 from authwright.endpoints import Endpoint
-from authwright.http import AuthRequest
+from authwright.http import APIError, AuthRequest
 from authwright.models import AuthSession
 
 
@@ -16,7 +17,7 @@ class FastAPIAuth:
     """Connects `Auth` to a FastAPI application.
 
     Include `router` in the application, and use `require_session` or `optional_session`
-    with `Depends` in its own routes.
+    with `Depends` in its own routes. Add `require_trusted_origin` to routes that change data.
     """
 
     def __init__(self, auth: Auth) -> None:
@@ -42,6 +43,20 @@ class FastAPIAuth:
     async def optional_session(self, connection: HTTPConnection) -> AuthSession | None:
         """Return the current session, or `None` if nobody is signed in."""
         return await self._auth.get_session(_convert_request(connection))
+
+    async def require_trusted_origin(self, connection: HTTPConnection) -> None:
+        """Answer 403 to a cross-site request that carries cookies.
+
+        `GET`, `HEAD` and `OPTIONS` requests pass. WebSocket connections are checked, because
+        any site can open one and the browser sends its cookies along.
+        """
+        request = _convert_request(connection)
+        if connection.scope["type"] == "websocket":
+            request = replace(request, method="WEBSOCKET")
+        try:
+            self._auth.check_origin(request)
+        except APIError as error:
+            raise HTTPException(403, error.message) from None
 
     def _route(self, endpoint: Endpoint) -> Callable[[Request], Awaitable[Response]]:
         # Built from the endpoint, so it also works in an application with a path prefix.

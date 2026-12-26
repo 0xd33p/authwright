@@ -197,7 +197,7 @@ The adapter opens its own database sessions. Creating a user therefore does not 
 - Cookies are `HttpOnly`, `SameSite=Lax` and `Secure` when `base_url` uses HTTPS.
 - Password hashes and session tokens are never logged.
 - Unknown emails and wrong passwords return the same error, and both hash the supplied password.
-- Origin checks protect the authwright routes only. The application's own routes rely on `SameSite=Lax`, which does not stop requests from sibling subdomains. M2 must provide a reusable origin check for application routes.
+- Origin checks protect the authwright routes only. The application's own routes rely on `SameSite=Lax`, which does not stop requests from sibling subdomains. Applications add `require_trusted_origin` to such routes, as described in [Cross-site requests](cross-site-requests.md).
 
 authwright must not be used in production before M2 is complete.
 

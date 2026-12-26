@@ -12,6 +12,7 @@ from authwright.adapter import Adapter
 from authwright.cookies import CookieSettings, parse_cookies
 from authwright.http import APIError, AuthRequest
 from authwright.options import EmailPassword, SessionOptions
+from authwright.origins import TrustedOrigins
 
 _Body = TypeVar("_Body", bound=BaseModel)
 
@@ -24,6 +25,7 @@ class AuthContext:
     cookies: CookieSettings
     session: SessionOptions
     email_password: EmailPassword | None
+    origins: TrustedOrigins
 
 
 class RequestContext:
@@ -87,3 +89,5 @@ class Endpoint:
     """Returns the value to send as JSON."""
     body: type[BaseModel] | None = None
     """Describes the body in the API documentation. The handler validates it."""
+    signs_in: bool = False
+    """Whether it can sign a browser in, which needs a stricter origin check."""

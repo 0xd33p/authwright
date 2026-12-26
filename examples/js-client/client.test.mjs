@@ -23,9 +23,11 @@ let baseURL;
 let client;
 let log = "";
 
-// Node's fetch does not store cookies, so this does what a browser would.
+// Node's fetch does not store cookies or send `Origin`, so this does what a browser would.
 async function browserFetch(url, options = {}) {
   const headers = new Headers(options.headers);
+  const method = (options.method ?? "GET").toUpperCase();
+  if (method !== "GET" && !headers.has("origin")) headers.set("origin", baseURL);
   if (cookies.size) {
     headers.set("cookie", [...cookies].map(([name, value]) => `${name}=${value}`).join("; "));
   }
@@ -110,6 +112,16 @@ test("the same email cannot sign up twice", async () => {
 
   assert.equal(error.status, 422);
   assert.match(error.code, /^USER_ALREADY_EXISTS/);
+});
+
+test("another site cannot sign the user out", async () => {
+  const { error } = await client.signOut({
+    fetchOptions: { headers: { origin: "https://evil.example" } },
+  });
+
+  assert.equal(error.status, 403);
+  assert.equal(error.code, "INVALID_ORIGIN");
+  assert.equal(await protectedStatus(), 200);
 });
 
 test("sign-out ends the session", async () => {

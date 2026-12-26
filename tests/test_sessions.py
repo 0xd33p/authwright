@@ -35,7 +35,12 @@ class Browser:
         return AuthRequest(
             method,
             f"/api/auth{path}",
-            headers={"Cookie": cookie, "User-Agent": "Test", "Content-Type": "application/json"},
+            headers={
+                "Cookie": cookie,
+                "Origin": self.auth.context.origins.base_origin,
+                "User-Agent": "Test",
+                "Content-Type": "application/json",
+            },
             query=query or {},
             client_ip="192.0.2.1",
         )

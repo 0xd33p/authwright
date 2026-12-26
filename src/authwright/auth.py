@@ -1,6 +1,7 @@
 """The entry point of authwright."""
 
 import logging
+from collections.abc import Sequence
 from urllib.parse import urlsplit
 
 from pydantic_core import to_json
@@ -12,6 +13,7 @@ from authwright.endpoints import AuthContext, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import AuthSession
 from authwright.options import EmailPassword, SessionOptions
+from authwright.origins import SAFE_METHODS, TrustedOrigins
 from authwright.sessions import SESSION_ENDPOINTS, read_session
 
 logger = logging.getLogger(__name__)
@@ -24,6 +26,8 @@ class Auth:
 
     `base_url` is the public origin of the API. Cookies are `Secure` if it uses HTTPS.
     Email and password sign-in is off unless `email_password` is set.
+    `trusted_origins` lists other sites, such as a frontend, that may send requests and be
+    redirected to. It accepts `*` and `?` wildcards. The origin of `base_url` is always trusted.
     """
 
     def __init__(
@@ -36,6 +40,7 @@ class Auth:
         cookie_prefix: str = "better-auth",
         email_password: EmailPassword | None = None,
         session: SessionOptions | None = None,
+        trusted_origins: Sequence[str] = (),
     ) -> None:
         if len(secret) < _MIN_SECRET_LENGTH:
             raise ValueError(f"secret must have at least {_MIN_SECRET_LENGTH} characters")
@@ -55,6 +60,7 @@ class Auth:
             ),
             session=session or SessionOptions(),
             email_password=email_password,
+            origins=TrustedOrigins(f"{url.scheme}://{url.netloc}", trusted_origins),
         )
         endpoints = (*SESSION_ENDPOINTS, *EMAIL_PASSWORD_ENDPOINTS)
         self.endpoints = {(item.method, item.path): item for item in endpoints}
@@ -69,8 +75,16 @@ class Auth:
             return AuthResponse(404)
 
         ctx = RequestContext(self.context, request)
+        origins = self.context.origins
         try:
-            ctx.json()  # Reject a malformed body even if the endpoint does not read it.
+            # Where the request comes from is checked before anything in it is read.
+            if endpoint.signs_in:
+                origins.check_sign_in_request(request)
+            else:
+                origins.check_request(request)
+            data = ctx.json()  # Reject a malformed body even if the endpoint does not read it.
+            if request.method not in SAFE_METHODS:
+                origins.check_redirects(request, data)
             status, body = 200, to_json(await endpoint.handler(ctx))
         except APIError as error:
             status = error.status
@@ -81,6 +95,14 @@ class Auth:
         return AuthResponse(
             status, [*ctx.response_headers, ("content-type", "application/json")], body
         )
+
+    def check_origin(self, request: AuthRequest) -> None:
+        """Protect the application's own routes from cross-site requests.
+
+        Raises `APIError` if a request that can change something carries cookies and comes from
+        a site that is not trusted. `GET`, `HEAD` and `OPTIONS` always pass.
+        """
+        self.context.origins.check_request(request)
 
     async def get_session(self, request: AuthRequest) -> AuthSession | None:
         """Return who sent a request to the application's own routes, or `None`.
