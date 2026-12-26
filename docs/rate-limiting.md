@@ -32,6 +32,10 @@ The limits above count per client address. Someone with many addresses gets arou
 | Emails of one kind to one address | 5 in an hour | `recipient` |
 
 ```python
+from datetime import timedelta
+
+from authwright import RateLimitOptions, RateLimitRule
+
 RateLimitOptions(
     account=RateLimitRule(window=timedelta(minutes=15), max=10),
     recipient=RateLimitRule(window=timedelta(hours=1), max=5),
@@ -89,6 +93,9 @@ class RateLimit(RateLimitMixin, Base):
 Pass it to the adapter, turn on database storage, and create a migration:
 
 ```python
+from authwright import Auth, RateLimitOptions
+from authwright.sqlalchemy import SQLAlchemyAdapter
+
 auth = Auth(
     ...,
     adapter=SQLAlchemyAdapter(..., rate_limit=RateLimit),

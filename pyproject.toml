@@ -52,6 +52,7 @@ dev = [
     "aiosqlite",
     "asyncpg",
     "authwright[fastapi,github,google,sqlalchemy]",
+    "bcrypt>=5.1.0",
     "pyright",
     "pytest",
     "pytest-asyncio",

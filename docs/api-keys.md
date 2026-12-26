@@ -43,11 +43,19 @@ Create a database migration for the new `api_key` table.
 ## Protect a route
 
 ```python
-from authwright import ApiKeyUser
+from typing import Annotated
+
+from fastapi import Depends
+
+from authwright import ApiKeyUser, User
+from authwright.fastapi import FastAPIAuth
+
+fastapi_auth = FastAPIAuth(auth)
+app.include_router(fastapi_auth.router)
 
 
 @app.get("/api/v1/me")
-async def me(current: Annotated[ApiKeyUser, Depends(auth.require_api_key)]) -> User:
+async def me(current: Annotated[ApiKeyUser, Depends(fastapi_auth.require_api_key)]) -> User:
     return current.user
 ```
 
@@ -86,7 +94,7 @@ Each key is counted on its own. As in better-auth, the count starts over once a 
 Server code can change the limit of one key, for example for a paid plan:
 
 ```python
-await auth.auth.set_api_key_rate_limit(key_id, RateLimitRule(window=timedelta(minutes=1), max=1000))
+await auth.set_api_key_rate_limit(key_id, RateLimitRule(window=timedelta(minutes=1), max=1000))
 ```
 
 ## What a key can do
