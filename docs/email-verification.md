@@ -46,6 +46,16 @@ With `auto_sign_in_after_verification`, anyone who opens the link is signed in a
 * Sign-in with the right password answers 403 `EMAIL_NOT_VERIFIED` until the address is verified.
 * Sign-up signs nobody in and returns `"token": null`. If the address is taken, the answer looks the same. Use `on_existing_user_sign_up` to tell the owner of the address.
 
+## Accounts that someone else registered
+
+Anyone can sign up with any address and choose the password. Verification proves who reads the mail, not who chose the password. If the owner of the address follows the link, the account is verified and **the first password still works**, also with `require_email_verification`.
+
+To lower the risk:
+
+* Say in the email that a person who did not sign up should ignore it, as in the example above.
+* Offer [password reset](password-reset.md) and set `revoke_sessions_on_password_reset=True`. An owner who resets the password takes the account over: the old password and the old sessions stop working.
+* Leave `auto_sign_in_after_verification` off, so that following a link does not put the owner into such an account.
+
 ## Routes
 
 | Route | Purpose |

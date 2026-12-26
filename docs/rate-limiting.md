@@ -22,6 +22,13 @@ A frontend on another origin can read the header only if CORS exposes it: `CORSM
 
 Your own routes are not limited.
 
+## What is not covered
+
+Limits count per client address, not per account or per recipient. Someone with many addresses can keep guessing the password of one account, or keep sending reset and verification emails to one person.
+
+* Put a firewall or bot protection in front of sign-in if this matters to you.
+* To limit email per recipient, check in your send function when you last wrote to that address, and drop the message if it was recently.
+
 ## Behind a proxy
 
 Clients are told apart by the address the ASGI server reports. authwright does not read `X-Forwarded-For` itself.
