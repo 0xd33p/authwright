@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import from_json
@@ -20,6 +20,9 @@ from authwright.options import (
 )
 from authwright.origins import TrustedOrigins
 
+if TYPE_CHECKING:  # `social` imports this module.
+    from authwright.social import SocialProvider
+
 _Body = TypeVar("_Body", bound=BaseModel)
 
 
@@ -34,6 +37,7 @@ class AuthContext:
     email_verification: EmailVerification | None
     change_email: ChangeEmail | None
     delete_user: DeleteUser | None
+    social_providers: Mapping[str, "SocialProvider"]
     origins: TrustedOrigins
     secret: str = field(repr=False)
     url: str

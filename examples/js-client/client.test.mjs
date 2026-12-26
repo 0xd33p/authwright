@@ -60,7 +60,7 @@ before(async () => {
   baseURL = `http://127.0.0.1:${port}`;
   server = spawn(
     "uv",
-    ["run", "--locked", "uvicorn", "app:app", "--app-dir", "examples/fastapi-app", "--port", `${port}`],
+    ["run", "--locked", "uvicorn", "fake_google:app", "--app-dir", "examples/js-client", "--port", `${port}`],
     {
       cwd: root,
       detached: true, // Its own process group, so `after` can stop uv and uvicorn together.
@@ -270,4 +270,44 @@ test("the account can be deleted", async () => {
   assert.equal((await client.deleteUser({ password })).error, null);
 
   assert.equal((await client.getSession()).data, null);
+});
+
+// What Google's consent page does, for the stand-in: send the browser back with a code.
+async function approveAtGoogle(address, account) {
+  const parameters = new URL(address).searchParams;
+  const code = Buffer.from(
+    JSON.stringify({
+      ...account,
+      nonce: parameters.get("nonce"),
+      challenge: parameters.get("code_challenge"),
+    }),
+  ).toString("base64url");
+  const callback = new URL(parameters.get("redirect_uri"));
+  callback.search = new URLSearchParams({ state: parameters.get("state"), code });
+  return browserFetch(callback, { redirect: "manual" });
+}
+
+test("a user signs up and signs in with Google", async () => {
+  const account = { sub: "google-1", email: "grace@example.com" };
+  const userIds = [];
+  for (const [round, destination] of [["first", "/welcome"], ["second", "/home"]]) {
+    cookies.clear();
+    const { data, error } = await client.signIn.social({
+      provider: "google",
+      callbackURL: "/home",
+      newUserCallbackURL: "/welcome",
+    });
+    assert.equal(error, null);
+    assert.equal(data.redirect, true);
+
+    const back = await approveAtGoogle(data.url, account);
+    assert.equal(back.status, 302, round);
+    assert.equal(back.headers.get("location"), destination, round);
+    assert.equal(await protectedStatus(), 200);
+    const session = (await client.getSession()).data;
+    assert.equal(session.user.email, account.email);
+    assert.equal(session.user.emailVerified, true);
+    userIds.push(session.user.id);
+  }
+  assert.equal(userIds[0], userIds[1]);
 });

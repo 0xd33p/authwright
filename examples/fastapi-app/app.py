@@ -21,10 +21,12 @@ from authwright import (
     EmailPassword,
     EmailVerification,
     PasswordResetEmail,
+    SocialProvider,
     User,
     VerificationEmail,
 )
 from authwright.fastapi import FastAPIAuth
+from authwright.google import Google
 from authwright.sqlalchemy import (
     AccountMixin,
     SessionMixin,
@@ -69,6 +71,16 @@ async def send_reset_password(message: PasswordResetEmail) -> None:
     print(f"Reset the password of {message.user.email}: {message.url}", flush=True)
 
 
+# Google sign-in is on when the OAuth client is configured.
+social_providers: list[SocialProvider] = []
+if os.environ.get("GOOGLE_CLIENT_ID"):
+    social_providers.append(
+        Google(
+            client_id=os.environ["GOOGLE_CLIENT_ID"],
+            client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
+        )
+    )
+
 auth = FastAPIAuth(
     Auth(
         # Never write the secret in code. A missing variable stops the application.
@@ -81,6 +93,7 @@ auth = FastAPIAuth(
             account=AccountTable,
             verification=VerificationTable,
         ),
+        social_providers=social_providers,
         change_email=ChangeEmail(),
         delete_user=DeleteUser(),
         email_password=EmailPassword(
