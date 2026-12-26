@@ -14,6 +14,7 @@ from authwright.endpoints import AuthContext, Endpoint, Redirect, RequestContext
 from authwright.http import APIError, AuthRequest, AuthResponse
 from authwright.models import AuthSession
 from authwright.options import (
+    ChangeEmail,
     EmailPassword,
     EmailVerification,
     RateLimitOptions,
@@ -25,6 +26,7 @@ from authwright.password_reset import PASSWORD_RESET_ENDPOINTS
 from authwright.rate_limit import RateLimiter
 from authwright.redirects import to_location_header
 from authwright.sessions import SESSION_ENDPOINTS, read_session
+from authwright.user import USER_ENDPOINTS
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,7 @@ class Auth:
         cookie_prefix: str = "better-auth",
         email_password: EmailPassword | None = None,
         email_verification: EmailVerification | None = None,
+        change_email: ChangeEmail | None = None,
         session: SessionOptions | None = None,
         trusted_origins: Sequence[str] = (),
         rate_limit: RateLimitOptions | None = None,
@@ -76,6 +79,7 @@ class Auth:
             session=session or SessionOptions(),
             email_password=email_password,
             email_verification=email_verification,
+            change_email=change_email,
             secret=secret,
             url=f"{url.scheme}://{url.netloc}{base_path}",
             origins=TrustedOrigins(f"{url.scheme}://{url.netloc}", trusted_origins),
@@ -86,6 +90,7 @@ class Auth:
             *EMAIL_VERIFICATION_ENDPOINTS,
             *PASSWORD_RESET_ENDPOINTS,
             *PASSWORD_CHANGE_ENDPOINTS,
+            *USER_ENDPOINTS,
         )
         self.endpoints = {(item.method, item.path): item for item in endpoints}
 

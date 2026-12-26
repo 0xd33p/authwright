@@ -15,7 +15,7 @@ authwright is not on PyPI yet. To try it, run the [example application](examples
 pip install "authwright[fastapi,sqlalchemy] @ git+https://github.com/0xd33p/authwright"
 ```
 
-Add your SQLAlchemy models as described in [Using SQLAlchemy](docs/sqlalchemy.md). If your frontend has another origin, read [Cross-site requests](docs/cross-site-requests.md). To verify addresses, read [Email verification](docs/email-verification.md). For forgotten and changed passwords, read [Passwords](docs/password-reset.md). Then mount the routes and protect your own:
+Add your SQLAlchemy models as described in [Using SQLAlchemy](docs/sqlalchemy.md). If your frontend has another origin, read [Cross-site requests](docs/cross-site-requests.md). To verify addresses, read [Email verification](docs/email-verification.md). For forgotten and changed passwords, read [Passwords](docs/password-reset.md). For editing a profile or changing an address, read [Profile and email address](docs/profile.md). Then mount the routes and protect your own:
 
 ```python
 auth = FastAPIAuth(

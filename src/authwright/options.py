@@ -99,6 +99,25 @@ class EmailVerification:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ChangeEmailConfirmation:
+    """What to put in the email that asks the current address to allow a change."""
+
+    user: User
+    new_email: str
+    url: str = field(repr=False)
+    """The link to send. Following it sends a verification email to `new_email`."""
+    token: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ChangeEmail:
+    """Lets users move to a new email address. It needs `EmailVerification`."""
+
+    send_confirmation: Callable[[ChangeEmailConfirmation], Awaitable[None]] | None = None
+    """Asks a verified current address to agree first. Recommended."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RateLimitRule:
     """Allows `max` requests from one client. The count starts over after `window` without one."""
 

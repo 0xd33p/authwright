@@ -29,6 +29,11 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Plain or hashed verification identifiers | Configurable | Plain | The option is not implemented yet |
 | Password changed or reset while `/change-password` runs | The later write wins | 400 `INVALID_PASSWORD` | A request that knew the old password must not undo a reset |
 | `/change-password` without email and password sign-in | Works if an account exists | 400 `EMAIL_PASSWORD_DISABLED` | The password settings come from `EmailPassword` |
+| `No fields to update`, `Email is the same`, `Verification email isn't enabled` | Errors without a `code` | `NO_FIELDS_TO_UPDATE`, `EMAIL_IS_THE_SAME`, `VERIFICATION_EMAIL_NOT_ENABLED` | Every error has a code that clients can test |
+| `/update-user` cookie | Sends the session cookie again | Sends no cookie | Only `/get-session` renews sessions |
+| Reset links after the address changes | Keep working | Deleted | The old mailbox must not be able to take the account back |
+| Change-email link without a known `requestType` | Changes the address, then asks to verify it | `INVALID_TOKEN` | Only tokens that this library issues are accepted |
+| Sending the confirmation and verification emails | Before the response | After the response | The same answer takes the same time for a taken address |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).
