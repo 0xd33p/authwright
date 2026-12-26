@@ -3,21 +3,46 @@
 Authentication for Python, ported from [better-auth](https://github.com/better-auth/better-auth), with first-class FastAPI support.
 
 > [!WARNING]
-> authwright is in early development. Email and password sign-in, email verification, password reset and account management work, but no release has been published yet. Do not use it in production yet. Behind a proxy, read [Rate limiting](docs/rate-limiting.md#behind-a-proxy).
+> authwright is in alpha. Do not use it in production yet. The API can change between releases.
+
+**It has:** email and password sign-up, sign-in and sign-out, sessions, email verification, password reset and change, profile changes and account deletion, CSRF protection, rate limiting, FastAPI and SQLAlchemy support, and it works with the better-auth JavaScript client.
+
+**It does not have yet:** social sign-in (Google, GitHub) and plugins.
 
 authwright is an unofficial project. It is not affiliated with or endorsed by the better-auth team.
 
 ## Getting started
 
-authwright is not on PyPI yet. To try it, run the [example application](examples/fastapi-app/README.md), or install it in your own project from GitHub:
+authwright needs Python 3.11 or later. Install the first alpha from PyPI:
+
+```bash
+pip install "authwright[fastapi,sqlalchemy]==0.1.0a1"
+```
+
+To install the newest unreleased code, or before `0.1.0a1` is on PyPI, use GitHub:
 
 ```bash
 pip install "authwright[fastapi,sqlalchemy] @ git+https://github.com/0xd33p/authwright"
 ```
 
-Add your SQLAlchemy models as described in [Using SQLAlchemy](docs/sqlalchemy.md). If your frontend has another origin, read [Cross-site requests](docs/cross-site-requests.md). To verify addresses, read [Email verification](docs/email-verification.md). For forgotten and changed passwords, read [Passwords](docs/password-reset.md). For editing a profile, changing an address or deleting an account, read [Profile and account](docs/profile.md). Then mount the routes and protect your own:
+Then:
+
+1. Add your SQLAlchemy models as described in [Using SQLAlchemy](https://github.com/0xd33p/authwright/blob/main/docs/sqlalchemy.md)
+2. Mount the routes and protect your own, as below. The [example application](https://github.com/0xd33p/authwright/blob/main/examples/fastapi-app/README.md) is a complete version
+3. Behind a proxy, read [Rate limiting](https://github.com/0xd33p/authwright/blob/main/docs/rate-limiting.md#behind-a-proxy). If your frontend has another origin, read [Cross-site requests](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md)
+
+More guides: [Email verification](https://github.com/0xd33p/authwright/blob/main/docs/email-verification.md), [Passwords](https://github.com/0xd33p/authwright/blob/main/docs/password-reset.md), [Profile and account](https://github.com/0xd33p/authwright/blob/main/docs/profile.md).
 
 ```python
+import os
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+
+from authwright import Auth, AuthSession, EmailPassword, User
+from authwright.fastapi import FastAPIAuth
+
+app = FastAPI()
 auth = FastAPIAuth(
     Auth(
         secret=os.environ["AUTHWRIGHT_SECRET"],
@@ -48,12 +73,12 @@ async def me(current: Annotated[AuthSession, Depends(auth.require_session)]) -> 
 4. **Social sign-in:** Google and GitHub
 5. **Plugins and release:** plugin system, documentation and PyPI
 
-The port follows better-auth 1.7.32. The planned API is described in the [v0.1 design](docs/design.md). Deliberate differences are listed in [docs/differences.md](docs/differences.md).
+The port follows better-auth 1.7.32. The planned API is described in the [v0.1 design](https://github.com/0xd33p/authwright/blob/main/docs/design.md). Deliberate differences are listed in [docs/differences.md](https://github.com/0xd33p/authwright/blob/main/docs/differences.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](https://github.com/0xd33p/authwright/blob/main/CONTRIBUTING.md). To report a vulnerability, follow [SECURITY.md](https://github.com/0xd33p/authwright/blob/main/SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Portions are derived from better-auth, copyright Bereket Engida.
+[MIT](https://github.com/0xd33p/authwright/blob/main/LICENSE). Portions are derived from better-auth, copyright Bereket Engida.

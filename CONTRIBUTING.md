@@ -46,4 +46,5 @@ The reference is better-auth 1.7.32 at commit [`7c1e9f9`](https://github.com/bet
 
 - Keep each pull request to one change.
 - Use a title such as `feat: add email sign-in` or `fix: reject expired sessions`. Maintainers add the Linear issue ID.
+- Add a line to `CHANGELOG.md` when users will notice the change.
 - Never include real secrets, tokens or user data, including in tests.
