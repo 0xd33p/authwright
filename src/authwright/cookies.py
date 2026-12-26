@@ -48,12 +48,16 @@ def _signature(value: str, secret: str) -> str:
 class CookieSettings:
     """Creates the `Set-Cookie` headers and reads signed cookies."""
 
-    def __init__(self, *, secret: str, prefix: str, secure: bool) -> None:
+    def __init__(self, *, secret: str, prefix: str, secure: bool, host_only: bool = False) -> None:
         if not _NAME.fullmatch(prefix):
             raise ValueError("cookie_prefix may only contain characters allowed in a cookie name")
+        if host_only and not secure:
+            raise ValueError("host_prefixed_cookies needs a base_url that uses https")
         self._secret = secret
         self._secure = secure
-        name_prefix = f"__Secure-{prefix}" if secure else prefix
+        # A browser takes a `__Host-` cookie only from the host itself, never from a sibling.
+        marker = "__Host-" if host_only else "__Secure-" if secure else ""
+        name_prefix = f"{marker}{prefix}"
         self.session_token = f"{name_prefix}.session_token"
         self.dont_remember = f"{name_prefix}.dont_remember"
         self.state = f"{name_prefix}.state"

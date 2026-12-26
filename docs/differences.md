@@ -53,6 +53,7 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Changing keys | `/api-key/update` needs only a session | Turning a key on or changing its expiry needs a fresh session | It gives access, like creating a key |
 | Expired API keys | Deleted when used or listed | Kept until the user deletes them | The user can see why a client stopped working |
 | API key options | Also metadata, permissions, refills, usage counts, several configurations, organizations, secondary storage, a server `verify` route | Not available. `verify_api_key` is a method on `Auth` | Not implemented yet |
+| Cookie names | `__Secure-` on HTTPS | The same, or `__Host-` with `host_prefixed_cookies` | A sibling subdomain cannot set a `__Host-` cookie |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

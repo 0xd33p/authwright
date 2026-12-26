@@ -2,6 +2,12 @@
 
 Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
 
+## Unreleased
+
+### Added
+
+- `Auth(host_prefixed_cookies=True)` names the cookies `__Host-`, so that other subdomains cannot set them. Recommended if you do not control every subdomain. Turning it on signs everyone out. See [Other subdomains](https://github.com/0xd33p/authwright/blob/main/docs/cross-site-requests.md#other-subdomains)
+
 ## 0.1.0a2 (2026-12-26)
 
 **Sign-in with Google has not been tried against real Google.** It is tested against a stand-in that signs tokens the same way. Try it with your own OAuth client before you rely on it. **Do not use this alpha in production yet.**
