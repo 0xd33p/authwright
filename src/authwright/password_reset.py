@@ -9,6 +9,7 @@ from pydantic.alias_generators import to_camel
 from authwright._ids import generate_id
 from authwright.adapter import Operations, Where
 from authwright.credentials import find_credential_account
+from authwright.email_change_links import revoke_email_change_links
 from authwright.email_password import check_password_length
 from authwright.emails import Email, encode_uri_component
 from authwright.endpoints import Endpoint, Redirect, RequestContext
@@ -125,6 +126,7 @@ async def _reset_password(ctx: RequestContext) -> dict[str, bool]:
         if await transaction.consume_one("verification", _unexpired(token)) is None:
             raise _invalid_token()
         await _set_password(transaction, user_id, password_hash)
+        await revoke_email_change_links(transaction, user_id)
         if options.revoke_sessions_on_password_reset:
             await transaction.delete_many("session", [Where("user_id", user_id)])
 

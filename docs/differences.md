@@ -39,6 +39,7 @@ This page lists deliberate differences between authwright and better-auth 1.7.32
 | Size of a request body | No limit of its own | 64 KiB, set with `max_body_size` | One request must not use up memory |
 | Length of `name`, `image`, `email` and the stored user agent | No limit | 256, 2048 and 254 characters. The user agent is cut at 512 | One request must not fill the database. `image` is for an address, not a `data:` URL |
 | NUL character in input | Depends on the database | 400 `BAD_REQUEST`. It is removed from the stored user agent | PostgreSQL cannot store it, so it caused a server error |
+| Links of `POST /change-email` | Signed token | Signed token and a record on the server. Works once, and ends on password reset or change, session revocation and account deletion | A pending change can be ended early. A link made by better-auth is refused |
 | Malformed password hash | Can throw, so sign-in returns a server error | Rejects the password and logs a warning | The response should not reveal that the account is damaged |
 
 Plugin tables are not implemented yet. They come from the [v0.1 design](design.md).

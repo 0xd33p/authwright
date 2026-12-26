@@ -19,6 +19,7 @@ The first alpha. It follows better-auth 1.7.32. **Do not use it in production ye
 
 - Origin checks against cross-site requests
 - Rate limits, stricter on routes that check a password or send email
+- Email-change links work once, and end when the password changes or sessions are revoked
 - Passwords hashed with scrypt, in the format better-auth uses
 - Request bodies up to 64 KiB, and length limits on stored text
 

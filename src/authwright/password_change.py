@@ -8,6 +8,7 @@ from pydantic.alias_generators import to_camel
 
 from authwright.adapter import Where
 from authwright.credentials import find_credential_account
+from authwright.email_change_links import revoke_email_change_links
 from authwright.email_password import check_password_length, check_password_not_too_long
 from authwright.endpoints import Endpoint, RequestContext
 from authwright.http import APIError
@@ -60,6 +61,7 @@ async def _change_password(ctx: RequestContext) -> dict[str, object]:
         )
         if updated is None:
             raise _invalid_password()
+        await revoke_email_change_links(transaction, user_id)
         if body.revoke_other_sessions:
             await transaction.delete_many("session", [Where("user_id", user_id)])
             session = await create_session(ctx, transaction, user_id, remember=remember)

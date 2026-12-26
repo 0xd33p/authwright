@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from authwright._ids import generate_id
 from authwright.adapter import Where
 from authwright.credentials import find_credential_account
+from authwright.email_change_links import revoke_email_change_links
 from authwright.email_password import check_password_not_too_long
 from authwright.emails import encode_uri_component
 from authwright.endpoints import Endpoint, Redirect, RequestContext
@@ -118,6 +119,7 @@ async def _delete(ctx: RequestContext, options: DeleteUser, user: User) -> None:
         await transaction.delete_many("session", [Where("user_id", user.id)])
         await transaction.delete_many("account", [Where("user_id", user.id)])
         await transaction.delete_many("verification", [Where("value", user.id)])
+        await revoke_email_change_links(transaction, user.id)
         deleted = await transaction.delete_many("user", [Where("id", user.id)])
     clear_session_cookies(ctx)
     # Another request may have deleted the user first.
