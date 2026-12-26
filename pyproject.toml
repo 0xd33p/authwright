@@ -21,12 +21,23 @@ classifiers = [
 ]
 dependencies = ["pydantic>=2.11"]
 
+[project.optional-dependencies]
+sqlalchemy = ["sqlalchemy[asyncio]>=2.0.36"]
+
 [project.urls]
 Repository = "https://github.com/0xd33p/authwright"
 Issues = "https://github.com/0xd33p/authwright/issues"
 
 [dependency-groups]
-dev = ["pyright", "pytest", "pytest-asyncio", "ruff"]
+dev = [
+    "aiosqlite",
+    "asyncpg",
+    "authwright[sqlalchemy]",
+    "pyright",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
 
 [tool.ruff]
 line-length = 100

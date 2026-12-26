@@ -31,8 +31,21 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     env:
       UV_PYTHON: ${{ matrix.python-version }}
+      AUTHWRIGHT_TEST_POSTGRESQL_URL: postgresql+asyncpg://postgres:postgres@localhost/postgres
     steps:
       - uses: actions/checkout@v7.0.1
         with:

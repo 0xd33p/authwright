@@ -79,7 +79,10 @@ class _MemoryOperations:
     def _select_one(self, model: str, where: Sequence[Where]) -> Record | None:
         if not where:
             raise ValueError("At least one condition is required to change a single row")
-        return next(iter(self._select(model, where)), None)
+        rows = self._select(model, where)
+        if len(rows) > 1:
+            raise ValueError(f"The conditions match several {model} rows")
+        return rows[0] if rows else None
 
     def _write(self, model: str, targets: list[Record], data: Mapping[str, object]) -> None:
         """Apply `data` to rows, checking every unique field before changing anything."""
@@ -92,6 +95,10 @@ class _MemoryOperations:
                 raise UniqueViolationError(f"{model}.{field} must be unique")
         for target in targets:
             target.update(data)
+
+    def _remove(self, model: str, target: Record | None) -> None:
+        rows = self._rows(model)
+        rows[:] = [row for row in rows if row is not target]
 
     async def create(self, model: str, data: Mapping[str, object]) -> Record:
         await self._ready()
@@ -153,7 +160,7 @@ class _MemoryOperations:
 
     async def delete(self, model: str, where: Sequence[Where]) -> None:
         await self._ready()
-        await self.consume_one(model, where)
+        self._remove(model, self._select_one(model, where))
 
     async def delete_many(self, model: str, where: Sequence[Where]) -> int:
         await self._ready()
@@ -164,10 +171,10 @@ class _MemoryOperations:
 
     async def consume_one(self, model: str, where: Sequence[Where]) -> Record | None:
         await self._ready()
-        target = self._select_one(model, where)
-        if target is not None:
-            rows = self._rows(model)
-            rows[:] = [row for row in rows if row is not target]
+        if not where:
+            raise ValueError("At least one condition is required to change a single row")
+        target = next(iter(self._select(model, where)), None)
+        self._remove(model, target)
         return target
 
     async def increment_one(

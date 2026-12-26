@@ -52,8 +52,9 @@ class SortBy:
 class Operations(Protocol):
     """Operations available both inside and outside a transaction.
 
-    Every method raises `SchemaError` for an unknown model or field. Methods that
-    change a single row raise `ValueError` when `where` is empty.
+    Every method raises `SchemaError` for an unknown model or field. `update`, `delete`
+    and `increment_one` raise `ValueError` and change nothing when `where` is empty or
+    matches several rows. `consume_one` raises it only when `where` is empty.
     """
 
     async def create(self, model: str, data: Mapping[str, object]) -> Record:
@@ -70,7 +71,9 @@ class Operations(Protocol):
         sort_by: SortBy | None = None,
         limit: int | None = None,
         offset: int = 0,
-    ) -> list[Record]: ...
+    ) -> list[Record]:
+        """Return matching rows. Rows without a value for the sort field come last."""
+        ...
 
     async def count(self, model: str, where: Sequence[Where] = ()) -> int: ...
 
@@ -126,6 +129,7 @@ class Adapter(Operations, Protocol):
     def transaction(self) -> AbstractAsyncContextManager[Operations]:
         """Commit everything done through the yielded object, or nothing if it raises.
 
-        Inside the block, use only the yielded object, never the adapter itself.
+        Inside the block, use only the yielded object, never the adapter itself. If an
+        operation fails, let the block raise: the transaction cannot continue.
         """
         ...

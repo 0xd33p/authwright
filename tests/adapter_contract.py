@@ -6,7 +6,7 @@ Besides the core models, the adapter needs a `counter` model with the fields `id
 """
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -168,6 +168,39 @@ class AdapterContract:
 
         assert await adapter.count("user", [Where("name", "Ada")]) == 1
 
+    async def test_single_row_changes_refuse_several_matches(self, adapter: Adapter) -> None:
+        await adapter.create("counter", {"id": "a", "count": 1})
+        await adapter.create("counter", {"id": "b", "count": 1})
+        both = [Where("count", 1)]
+
+        with pytest.raises(ValueError, match="several"):
+            await adapter.update("counter", both, {"count": 2})
+        with pytest.raises(ValueError, match="several"):
+            await adapter.delete("counter", both)
+        with pytest.raises(ValueError, match="several"):
+            await adapter.increment_one("counter", both, {"count": 1})
+
+        assert await adapter.count("counter", both) == 2
+
+    async def test_missing_values_sort_last(self, adapter: Adapter) -> None:
+        for id_, label in (("a", None), ("b", "x"), ("c", "y")):
+            await adapter.create("counter", {"id": id_, "count": 0, "label": label})
+
+        ascending = await adapter.find_many("counter", sort_by=SortBy("label"))
+        descending = await adapter.find_many("counter", sort_by=SortBy("label", "desc"))
+
+        assert [row["id"] for row in ascending] == ["b", "c", "a"]
+        assert [row["id"] for row in descending] == ["c", "b", "a"]
+
+    async def test_datetimes_from_other_time_zones(self, adapter: Adapter) -> None:
+        local = NOW.astimezone(timezone(timedelta(hours=7)))
+        await adapter.create("verification", verification_record("a", expires_at=local))
+
+        found = await adapter.find_one("verification", [Where("expires_at", local)])
+
+        assert found is not None
+        assert found["expires_at"] == NOW
+
     async def test_unique_fields(self, adapter: Adapter) -> None:
         user = await adapter.create("user", user_record("a@example.com"))
         await adapter.create("user", user_record("b@example.com"))
@@ -223,6 +256,17 @@ class AdapterContract:
 
         assert sum(result is not None for result in results) == 1
         assert await adapter.count("verification") == 0
+
+    async def test_simultaneous_consumers_get_different_rows(self, adapter: Adapter) -> None:
+        for _ in range(3):
+            await adapter.create("verification", verification_record("a"))
+
+        results = await asyncio.gather(
+            *(adapter.consume_one("verification", [Where("identifier", "a")]) for _ in range(5))
+        )
+
+        ids = [row["id"] for row in results if row is not None]
+        assert len(ids) == len(set(ids)) == 3
 
     async def test_consume_one_keeps_other_matches(self, adapter: Adapter) -> None:
         await adapter.create("verification", verification_record("a"))
