@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Sequence
+from typing import cast
 from urllib.parse import urlsplit
 
 from pydantic_core import to_json
@@ -34,6 +35,23 @@ logger = logging.getLogger(__name__)
 
 _MIN_SECRET_LENGTH = 32
 _TOO_MANY_REQUESTS = to_json({"message": "Too many requests. Please try again later."})
+
+
+def _contains_nul(value: object) -> bool:
+    """Look for a NUL character in every string of a decoded request."""
+    # A list of values to visit, because a body can be nested deeply.
+    values = [value]
+    while values:
+        item = values.pop()
+        if isinstance(item, str):
+            if "\0" in item:
+                return True
+        elif isinstance(item, dict):
+            mapping = cast("dict[object, object]", item)
+            values += [*mapping.keys(), *mapping.values()]
+        elif isinstance(item, list | tuple):
+            values += cast("list[object]", item)
+    return False
 
 
 class Auth:
@@ -130,6 +148,9 @@ class Auth:
             else:
                 origins.check_request(request)
             data = ctx.json()  # Reject a malformed body even if the endpoint does not read it.
+            # PostgreSQL cannot store or compare text with this character.
+            if _contains_nul((data, dict(request.query), path_params)):
+                raise APIError(400, "BAD_REQUEST", "Input must not contain NUL characters")
             if request.method not in SAFE_METHODS:
                 origins.check_redirects(request, data)
             result = await endpoint.handler(ctx)

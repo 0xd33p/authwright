@@ -34,7 +34,9 @@ async def create_session(
         token=generate_id(),
         expires_at=datetime.now(UTC) + expires_in,
         ip_address=ctx.request.client_ip or "",
-        user_agent=ctx.request.headers.get("user-agent", "")[:MAX_USER_AGENT_LENGTH],
+        user_agent=ctx.request.headers.get("user-agent", "").replace("\0", "")[
+            :MAX_USER_AGENT_LENGTH
+        ],
     )
     await operations.create("session", session.to_record())
     return session
