@@ -30,7 +30,7 @@ git switch main && git pull
 ```
 
 ```bash
-git tag v0.1.0a3 && git push origin v0.1.0a3
+git tag v0.1.0a4 && git push origin v0.1.0a4
 ```
 
 3. The workflow runs the tests, builds and publishes to TestPyPI

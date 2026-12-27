@@ -2,7 +2,15 @@
 
 Versions follow [PEP 440](https://peps.python.org/pep-0440/). Before 1.0, a release can change the API.
 
-## Unreleased
+## 0.1.0a4 (2026-12-26)
+
+Sign-in with GitHub and linked accounts. **Neither Google nor GitHub sign-in has been tried against the real service. Do not use this alpha in production yet.**
+
+### Upgrading from 0.1.0a3
+
+- No database change
+- `/list-accounts`, `/link-social` and `/unlink-account` are now served by every app. Linking and unlinking need a session from a recent sign-in
+- GitHub sign-in is off until you add `GitHub` to `social_providers` and install the `github` extra
 
 ### Added
 
